@@ -1,0 +1,66 @@
+[
+  {
+    "id": "wt_find_time",
+    "concept": "work and time",
+    "name": "Work & Time — Find Time",
+    "description": "Same work with a different number of taps. Find the time.",
+    "tags": ["work", "time", "rate"],
+    "gradeLevel": "5-7",
+    "difficulties": { "easy": {} },
+    "variables": {
+      "glasses": { "int": [10, 200], "step": 10 },
+      "taps1": { "int": [2, 10] },
+      "minutes1": { "int": [5, 30] },
+      "taps2": { "int": [2, 15] }
+    },
+    "conditions": ["taps1 != taps2", "isInt(ans)", "ans >= 2", "ans <= 60"],
+    "answer": "taps1 * minutes1 / taps2",
+    "mistakes": ["round(taps2 * minutes1 / taps1)", "minutes1 + taps1 - taps2", "minutes1 - taps1 + taps2", "minutes1", "ans + 2", "ans - 2"],
+    "contexts": [{ "text": { "en": "To fill {glasses} glasses of water, {taps1} taps take {minutes1} minutes.\nThen with {taps2} taps, how much time is needed to fill {glasses} glasses?" } }],
+    "option": { "en": "{value} min" }
+  },
+  {
+    "id": "wt_find_taps",
+    "concept": "work and time",
+    "name": "Work & Time — Find Taps",
+    "description": "Different work in a different time. Find the number of taps.",
+    "tags": ["work", "taps", "fill"],
+    "gradeLevel": "6-8",
+    "difficulties": { "medium": {} },
+    "variables": {
+      "glasses1": { "int": [10, 100], "step": 5 },
+      "taps1": { "int": [2, 6] },
+      "minutes1": { "int": [4, 25] },
+      "glasses2": { "int": [10, 200], "step": 5 },
+      "minutes2": { "int": [4, 25] }
+    },
+    "conditions": ["glasses1 != glasses2", "minutes1 != minutes2", "isInt(ans)", "ans >= 2", "ans <= 30"],
+    "answer": "taps1 * minutes1 * glasses2 / (glasses1 * minutes2)",
+    "mistakes": ["round(taps1 * glasses2 / glasses1)", "round(taps1 * minutes1 / minutes2)", "round(taps1 * minutes2 * glasses2 / (glasses1 * minutes1))", "taps1", "ans + 2", "ans * 2"],
+    "optionLimit": "value <= 60",
+    "contexts": [{ "text": { "en": "To fill {glasses1} glasses, {taps1} taps take {minutes1} minutes.\nTo fill {glasses2} glasses in {minutes2} minutes, how many taps are needed?" } }],
+    "option": { "en": "{value}" }
+  },
+  {
+    "id": "wt_different_glasses_taps",
+    "concept": "work and time",
+    "name": "Work & Time — Different Glasses & Taps",
+    "description": "Different work with a different number of taps. Find the time.",
+    "tags": ["work", "glasses", "taps", "rate"],
+    "gradeLevel": "7-9",
+    "difficulties": { "hard": {} },
+    "variables": {
+      "glasses1": { "int": [10, 120], "step": 5 },
+      "taps1": { "int": [2, 8] },
+      "minutes1": { "int": [5, 20] },
+      "glasses2": { "int": [10, 200], "step": 5 },
+      "taps2": { "int": [2, 12] }
+    },
+    "conditions": ["glasses1 != glasses2", "taps1 != taps2", "isInt(ans)", "ans >= 2", "ans <= 60"],
+    "answer": "taps1 * minutes1 * glasses2 / (glasses1 * taps2)",
+    "mistakes": ["round(minutes1 * glasses2 / glasses1)", "round(taps1 * minutes1 / taps2)", "round(taps2 * minutes1 * glasses2 / (glasses1 * taps1))", "minutes1", "ans + 1", "ans + 5"],
+    "optionLimit": "value <= 120",
+    "contexts": [{ "text": { "en": "To fill {glasses1} glasses, {taps1} taps take {minutes1} minutes.\nWith {taps2} taps, how much time is needed to fill {glasses2} glasses?" } }],
+    "option": { "en": "{value} min" }
+  }
+]

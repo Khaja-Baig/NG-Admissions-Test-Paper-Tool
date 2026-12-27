@@ -1,0 +1,172 @@
+[
+  {
+    "id": "pct_not_fresh",
+    "concept": "percentages",
+    "name": "Percentage — Not Fresh",
+    "description": "Some items out of a total are fresh. Find the percentage that is not fresh.",
+    "tags": ["percentage", "subtraction", "not fresh"],
+    "gradeLevel": "5-7",
+    "difficulties": { "easy": {} },
+    "variables": {
+      "item": { "pick": ["apples", "mangoes", "oranges", "bananas", "guavas", "tomatoes", "lemons"] },
+      "total": { "int": [20, 100] },
+      "fresh": { "int": [5, "total - 5"] }
+    },
+    "derive": { "notFresh": "total - fresh" },
+    "conditions": ["isInt(ans)"],
+    "answer": "notFresh * 100 / total",
+    "mistakes": ["100 - ans", "notFresh", "round(notFresh * 100 / fresh)", "fresh"],
+    "optionLimit": "value < 100",
+    "contexts": [{ "text": { "en": "I bought {total} {item}, out of which {fresh} were fresh.\nWhat percentage of {item} are not fresh?" } }],
+    "option": { "en": "{value}%" }
+  },
+  {
+    "id": "pct_after_addition",
+    "concept": "percentages",
+    "name": "Percentage — After Addition",
+    "description": "More of one kind is added to a group. Find its new percentage.",
+    "tags": ["percentage", "addition", "flowers"],
+    "gradeLevel": "6-8",
+    "difficulties": { "medium": {} },
+    "variables": {
+      "name": { "pool": "names" },
+      "flower": { "pick": ["roses", "lilies", "marigolds", "sunflowers", "lotuses"] },
+      "total": { "int": [30, 100] },
+      "subset": { "int": [5, "total - 10"] },
+      "added": { "int": [5, 30] }
+    },
+    "derive": { "finalSubset": "subset + added", "finalTotal": "total + added" },
+    "conditions": ["isInt(ans)"],
+    "answer": "finalSubset * 100 / finalTotal",
+    "mistakes": ["round(finalSubset * 100 / total)", "round(subset * 100 / total)", "round(subset * 100 / finalTotal)", "100 - ans", "finalSubset"],
+    "optionLimit": "value < 100",
+    "contexts": [{ "text": { "en": "{name} bought {total} flowers, out of which {subset} are {flower}.\nIf {name.he} bought {added} more {flower}, then what is the percentage of {flower}?" } }],
+    "option": { "en": "{value}%" }
+  },
+  {
+    "id": "pct_reverse_find_count",
+    "concept": "percentages",
+    "name": "Percentage — Find How Many to Add",
+    "description": "How many more of one kind are needed to reach a target percentage.",
+    "tags": ["percentage", "reverse", "find count"],
+    "gradeLevel": "7-9",
+    "difficulties": { "hard": {} },
+    "variables": {
+      "name": { "pool": "names" },
+      "item": { "pick": ["ribbons", "balloons", "beads", "marbles", "stickers"] },
+      "colours": { "pick": [{ "a": "red", "b": "blue" }, { "a": "green", "b": "yellow" }, { "a": "white", "b": "pink" }, { "a": "yellow", "b": "red" }, { "a": "blue", "b": "green" }] },
+      "redCount": { "int": [20, 50] },
+      "blueCount": { "int": [5, 30] },
+      "targetPercent": { "pick": [20, 25, 28, 34, 38, 40, 45, 50] }
+    },
+    "conditions": ["isInt(ans)"],
+    "answer": "(targetPercent * (redCount + blueCount) - 100 * blueCount) / (100 - targetPercent)",
+    "mistakes": ["ans + blueCount", "round(targetPercent * (redCount + blueCount) / 100) - blueCount", "round(targetPercent * redCount / 100)", "redCount - blueCount", "round(targetPercent * (redCount + blueCount) / 100)"],
+    "contexts": [{ "text": { "en": "{name} has {redCount} {colours.a} {item} and {blueCount} {colours.b} {item}.\nHow many {colours.b} {item} should {name.he} buy so that the percentage of {colours.b} {item} becomes {targetPercent}%?" } }],
+    "option": { "en": "{value}" }
+  },
+  {
+    "id": "pct_part_of_whole",
+    "concept": "percentages",
+    "name": "Percentage — Part of Whole",
+    "description": "Find what percentage a part is of the whole.",
+    "tags": ["percentage", "part", "whole", "absent"],
+    "gradeLevel": "5-7",
+    "difficulties": { "easy": {} },
+    "variables": {
+      "total": { "int": [30, 100] },
+      "subset": { "int": [5, "total - 5"] }
+    },
+    "conditions": ["isInt(ans)"],
+    "answer": "subset * 100 / total",
+    "mistakes": ["100 - ans", "subset", "total - subset", "round(subset * 100 / (total - subset))"],
+    "optionLimit": "value < 100",
+    "contexts": [
+      { "text": { "en": "In a class of {total} students, {subset} students are absent.\nWhat is the percentage of absent students?" } },
+      { "text": { "en": "In a class of {total} students, {subset} are girls.\nWhat is the percentage of girls in the class?" } },
+      { "text": { "en": "Out of {total} students who appeared for a test, {subset} students failed.\nWhat is the percentage of students who failed?" } },
+      { "text": { "en": "A school has {total} teachers. {subset} of them teach science.\nWhat percentage of teachers teach science?" } },
+      { "text": { "en": "In a garden, there are {total} flowers. {subset} of them are red.\nWhat is the percentage of red flowers?" } },
+      { "text": { "en": "A library has {total} books. {subset} of them are fiction.\nWhat percentage of books are fiction?" } }
+    ],
+    "option": { "en": "{value}%" }
+  },
+  {
+    "id": "pct_discount_tax_amount",
+    "concept": "percentages",
+    "name": "Percentage — Discount/Tax Amount",
+    "description": "Find the amount of a discount, tax or cashback on a price.",
+    "tags": ["percentage", "discount", "tax"],
+    "gradeLevel": "6-8",
+    "difficulties": { "medium": {} },
+    "variables": {
+      "item": { "pick": ["jacket", "shirt", "bag", "pair of shoes", "watch", "saree", "kurta", "laptop bag", "sweater", "blazer"] },
+      "price": { "int": [200, 2000], "step": 10 },
+      "percent": { "int": [5, 30] }
+    },
+    "conditions": ["isInt(ans)"],
+    "answer": "price * percent / 100",
+    "mistakes": ["price - percent", "price + percent", "price - ans", "round(price / percent)", "round(price / 10)", "ans + percent"],
+    "contexts": [
+      { "text": { "en": "The price of a {item} is ₹{price}. The shopkeeper gives a discount of {percent}%.\nWhat is the amount of the discount?" } },
+      { "text": { "en": "The price of a {item} is ₹{price}. The shopkeeper charges a tax of {percent}%.\nWhat is the amount of the tax?" } },
+      { "text": { "en": "The price of a {item} is ₹{price}. The shopkeeper offers a cashback of {percent}%.\nWhat is the amount of the cashback?" } }
+    ],
+    "option": { "en": "₹{value}" }
+  },
+  {
+    "id": "pct_marks_percentage",
+    "concept": "percentages",
+    "name": "Percentage — Marks Percentage",
+    "description": "Find the percentage from marks obtained and total marks.",
+    "tags": ["percentage", "marks", "exam"],
+    "gradeLevel": "6-8",
+    "difficulties": { "medium": {} },
+    "variables": {
+      "name": { "pool": "names" },
+      "totalMarks": { "int": [25, 100] },
+      "marksObtained": { "int": [10, "totalMarks - 5"] }
+    },
+    "conditions": ["isInt(ans)", "totalMarks < 100"],
+    "answer": "marksObtained * 100 / totalMarks",
+    "mistakes": ["marksObtained", "100 - ans", "ans + 5", "ans - 5", "100 - totalMarks + marksObtained", "ans - 10"],
+    "optionLimit": "value < 100",
+    "contexts": [
+      { "text": { "en": "In a test, {name} got {marksObtained} marks out of {totalMarks}.\nWhat is {name.his} percentage?" } },
+      { "text": { "en": "In an exam, {name} got {marksObtained} marks out of {totalMarks}.\nWhat is {name.his} percentage?" } },
+      { "text": { "en": "In a quiz, {name} got {marksObtained} marks out of {totalMarks}.\nWhat is {name.his} percentage?" } },
+      { "text": { "en": "In a maths test, {name} got {marksObtained} marks out of {totalMarks}.\nWhat is {name.his} percentage?" } },
+      { "text": { "en": "In a science exam, {name} got {marksObtained} marks out of {totalMarks}.\nWhat is {name.his} percentage?" } }
+    ],
+    "option": { "en": "{value}%" }
+  },
+  {
+    "id": "pct_population_change",
+    "concept": "percentages",
+    "name": "Percentage — Population/Value Change",
+    "description": "Find the new value after a percentage increase or decrease.",
+    "tags": ["percentage", "population", "change"],
+    "gradeLevel": "7-9",
+    "difficulties": { "hard": {} },
+    "variables": {
+      "isIncrease": { "pick": [true, false], "keep": true },
+      "population": { "int": [500, 5000], "step": 10 },
+      "rate": { "int": [5, 25] }
+    },
+    "derive": {
+      "change": "population * rate / 100",
+      "direction": "isIncrease ? 'increased' : 'decreased'"
+    },
+    "conditions": ["isInt(change)"],
+    "answer": "isIncrease ? population + change : population - change",
+    "mistakes": ["isIncrease ? population - change : population + change", "isIncrease ? population + rate : population - rate", "isIncrease ? population - rate : population + rate", "change", "ans + 10", "ans - 10"],
+    "contexts": [
+      { "text": { "en": "The population of a village is {population}.\nIn one year, it {direction} by {rate}%.\nWhat will be the new population?" } },
+      { "text": { "en": "The population of a town is {population}.\nIn one year, it {direction} by {rate}%.\nWhat will be the new population?" } },
+      { "text": { "en": "A company has {population} employees.\nThis year, the number {direction} by {rate}%.\nWhat is the new number of employees?" } },
+      { "text": { "en": "The number of students in a school is {population}.\nIn one year, it {direction} by {rate}%.\nWhat will be the new number of students?" } },
+      { "text": { "en": "The price of a plot of land is ₹{population}.\nIn one year, the price {direction} by {rate}%.\nWhat is the new price?" }, "option": { "en": "₹{value}" } }
+    ],
+    "option": { "en": "{value}" }
+  }
+]

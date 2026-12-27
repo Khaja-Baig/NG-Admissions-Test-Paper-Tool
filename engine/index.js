@@ -1,0 +1,215 @@
+// Question engine: turns question types (data) into questions.
+//
+//   generate(type, { difficulty })  a new question
+//   vary(type, question)            same structure and wording, new names and numbers
+//   render(type, question, lang)    question -> text and options in a language
+//   checkType(type)                 problems in a question type, [] when it is fine
+//
+// A question stores values, not text, so one question can be shown in any
+// language and always keeps the same numbers and the same correct option.
+//
+// The question type format is described in data/questionTypes/README.md.
+
+const { evaluate } = require('./expression');
+const { buildOptions, toFields, keyOf } = require('./options');
+const pools = require('../data/pools.json');
+
+const MAX_ATTEMPTS = 5000;
+const LETTERS = 'ABCD';
+
+// ── Random numbers (a seed makes the result repeatable) ─────────────────────
+
+function createRng(seed = Math.floor(Math.random() * 2 ** 32)) {
+    let s = seed >>> 0;
+    const next = () => { // mulberry32
+        s = (s + 0x6D2B79F5) >>> 0;
+        let t = s;
+        t = Math.imul(t ^ (t >>> 15), t | 1);
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        return ((t ^ (t >>> 14)) >>> 0) / 2 ** 32;
+    };
+    const int = (min, max) => min + Math.floor(next() * (max - min + 1));
+    return {
+        next, int,
+        pick: list => list[int(0, list.length - 1)],
+        shuffle(list) {
+            const out = [...list];
+            for (let i = out.length - 1; i > 0; i--) {
+                const j = int(0, i);
+                [out[i], out[j]] = [out[j], out[i]];
+            }
+            return out;
+        }
+    };
+}
+
+// ── Values ──────────────────────────────────────────────────────────────────
+
+const variablesFor = (type, difficulty) => ({ ...type.variables, ...type.difficulties[difficulty] });
+
+const choicesOf = spec => {
+    if (!spec.pool) return spec.pick;
+    if (!Object.hasOwn(pools, spec.pool)) throw new Error(`Unknown pool "${spec.pool}"`);
+    return spec.where ? pools[spec.pool].filter(entry => evaluate(spec.where, entry)) : pools[spec.pool];
+};
+
+function pickValues(variables, rng, previous) {
+    const values = {};
+    for (const [name, spec] of Object.entries(variables)) {
+        if (previous && spec.keep) {
+            values[name] = previous[name];
+        } else if (spec.int) {
+            const [min, max] = spec.int.map(bound => evaluate(bound, values));
+            const step = spec.step || 1;
+            const low = Math.ceil(min / step);
+            const high = Math.floor(max / step);
+            if (!(low <= high)) return null;
+            values[name] = rng.int(low, high) * step;
+        } else {
+            const all = choicesOf(spec);
+            // A variation should not reuse the same name or item
+            const fresh = previous ? all.filter(c => JSON.stringify(c) !== JSON.stringify(previous[name])) : all;
+            values[name] = rng.pick(fresh.length ? fresh : all);
+        }
+    }
+    return values;
+}
+
+function scopeOf(type, values) {
+    const scope = { ...values };
+    for (const [name, expr] of Object.entries(type.derive || {})) scope[name] = evaluate(expr, scope);
+    return scope;
+}
+
+function solve(type, values) {
+    const scope = scopeOf(type, values);
+    const answer = toFields(type.answer, scope);
+    const ans = 'value' in answer && Object.keys(answer).length === 1 ? answer.value : answer;
+    const ok = (type.conditions || []).every(c => evaluate(c, { ...scope, ans }))
+        && Object.values(answer).every(v => typeof v !== 'number' || (Number.isFinite(v) && v > 0));
+    return ok ? { scope, answer } : null;
+}
+
+// ── Generate and vary ───────────────────────────────────────────────────────
+
+const signatureOf = q => JSON.stringify([q.typeId, q.context, q.values]);
+
+function build(type, { difficulty, context, rng, previous, avoid }) {
+    const variables = variablesFor(type, difficulty);
+    for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
+        const values = pickValues(variables, rng, previous && previous.values);
+        const solved = values && solve(type, values);
+        if (!solved) continue;
+
+        const question = { typeId: type.id, difficulty, context, values };
+        if (avoid.has(signatureOf(question))) continue;
+        if (previous && signatureOf(question) === signatureOf(previous)) continue;
+        // Prefer a different answer too, so an old key never fits the new paper
+        if (previous && attempt < MAX_ATTEMPTS / 2
+            && keyOf(solved.answer) === keyOf(previous.options[previous.correct])) continue;
+
+        const built = buildOptions(type, solved.scope, solved.answer, rng);
+        if (!built) continue;
+        return { ...question, ...built };
+    }
+    throw new Error(`"${type.id}" could not make a new ${difficulty} question: its limits are too tight`);
+}
+
+/** @param {Set<string>} [options.avoid] signatures of questions already used */
+function generate(type, { difficulty = Object.keys(type.difficulties)[0], seed, avoid = new Set() } = {}) {
+    if (!Object.hasOwn(type.difficulties, difficulty)) {
+        throw new Error(`Unknown difficulty "${difficulty}" for "${type.id}"`);
+    }
+    const rng = createRng(seed);
+    return build(type, { difficulty, context: rng.int(0, type.contexts.length - 1), rng, avoid });
+}
+
+function vary(type, question, { seed, avoid = new Set() } = {}) {
+    return build(type, {
+        difficulty: question.difficulty, context: question.context,
+        rng: createRng(seed), previous: question, avoid
+    });
+}
+
+// ── Text ────────────────────────────────────────────────────────────────────
+
+function show(type, value, lang) {
+    if (Array.isArray(value)) return value.map(v => show(type, v, lang)).join(', ');
+    if (value !== null && typeof value === 'object') {
+        if (!value.text || !value.text[lang]) throw new Error(`No "${lang}" text for ${JSON.stringify(value)}`);
+        return value.text[lang];
+    }
+    if (typeof value === 'string') {
+        const word = (type.words || {})[value];
+        if (word && word[lang]) return word[lang];
+        if (lang !== 'en') throw new Error(`"${type.id}": the word "${value}" has no "${lang}" translation`);
+    }
+    return String(value);
+}
+
+const fill = (type, template, scope, lang) =>
+    template.replace(/\{([^{}]+)\}/g, (_, expr) => show(type, evaluate(expr, scope), lang));
+
+const languagesOf = type => Object.keys(type.contexts[0].text)
+    .filter(lang => type.contexts.every(c => c.text[lang] && (c.option || type.option)[lang]));
+
+function render(type, question, lang = 'en') {
+    const context = type.contexts[question.context];
+    const optionText = context.option || type.option;
+    if (!context.text[lang] || !optionText[lang]) throw new Error(`"${type.id}" is not available in "${lang}"`);
+    const scope = scopeOf(type, question.values);
+    return {
+        text: fill(type, context.text[lang], scope, lang),
+        options: question.options.map((option, i) => ({
+            letter: LETTERS[i],
+            text: fill(type, optionText[lang], { ...scope, ...option }, lang)
+        })),
+        correctLetter: LETTERS[question.correct]
+    };
+}
+
+// ── Check a question type before it is used ─────────────────────────────────
+
+function checkType(type, { samples = 100 } = {}) {
+    const problems = [];
+    for (const field of ['id', 'concept', 'name', 'description', 'difficulties', 'variables', 'answer', 'contexts', 'option']) {
+        if (!type[field]) problems.push(`"${field}" is missing`);
+    }
+    if (problems.length) return problems;
+    if (!Object.keys(type.difficulties).length) problems.push('add at least one difficulty');
+    if (!Array.isArray(type.contexts) || !type.contexts.length) problems.push('add at least one wording in "contexts"');
+    if (problems.length) return problems;
+
+    for (const [name, spec] of Object.entries(type.variables)) {
+        const kinds = ['int', 'pick', 'pool'].filter(k => spec[k]);
+        if (kinds.length !== 1) problems.push(`variable "${name}" needs exactly one of int, pick or pool`);
+    }
+    if (problems.length) return problems;
+
+    const languages = languagesOf(type);
+    if (!languages.length) return ['no language has both question and option text'];
+
+    try {
+        for (const difficulty of Object.keys(type.difficulties)) {
+            const found = new Set();
+            for (let i = 0; i < samples; i++) {
+                const q = generate(type, { difficulty, seed: i });
+                found.add(signatureOf(q));
+                vary(type, q, { seed: i });
+                for (const lang of languages) {
+                    // Every wording must work, not only the one this sample got
+                    type.contexts.forEach((_, context) => {
+                        const { options } = render(type, { ...q, context }, lang);
+                        if (new Set(options.map(o => o.text)).size !== 4) throw new Error('two options look the same');
+                    });
+                }
+            }
+            if (found.size < Math.min(20, samples / 2)) problems.push(`${difficulty}: only ${found.size} different questions, widen the limits`);
+        }
+    } catch (err) {
+        problems.push(err.message);
+    }
+    return problems;
+}
+
+module.exports = { generate, vary, render, checkType, solve, signatureOf, languagesOf };

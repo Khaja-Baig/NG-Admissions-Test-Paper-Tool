@@ -1,0 +1,78 @@
+[
+  {
+    "id": "constant_difference",
+    "concept": "number patterns",
+    "name": "Constant Difference Pattern",
+    "description": "Consecutive terms differ by a fixed value. Find the next term.",
+    "tags": ["arithmetic", "sequence", "pattern"],
+    "gradeLevel": "5-7",
+    "difficulties": {
+      "easy":   { "start": { "int": [1, 20] },  "difference": { "int": [2, 5] },  "length": { "int": [4, 5], "keep": true } },
+      "medium": { "start": { "int": [10, 50] }, "difference": { "int": [3, 9] },  "length": { "int": [4, 6], "keep": true } },
+      "hard":   { "start": { "int": [5, 100] }, "difference": { "int": [7, 15] }, "length": { "int": [5, 7], "keep": true } }
+    },
+    "variables": {},
+    "derive": { "sequence": "list(i, 0, length - 1, start + i * difference)" },
+    "answer": "start + length * difference",
+    "mistakes": ["ans + difference", "ans + 1", "ans - 1", "ans + 3", "ans - 2", "ans + 5"],
+    "contexts": [{ "text": { "en": "What will be the next term in the pattern?\n{sequence}, ___" } }],
+    "option": { "en": "{value}" }
+  },
+  {
+    "id": "increasing_difference",
+    "concept": "number patterns",
+    "name": "Increasing Difference Pattern",
+    "description": "The difference between terms grows by a fixed amount each time. Find the next term.",
+    "tags": ["increasing", "sequence", "pattern"],
+    "gradeLevel": "5-7",
+    "difficulties": { "medium": {} },
+    "variables": {
+      "start": { "int": [1, 40] },
+      "firstDifference": { "int": [3, 11] },
+      "growth": { "int": [2, 3] },
+      "length": { "int": [4, 5], "keep": true }
+    },
+    "derive": {
+      "sequence": "list(i, 0, length - 1, start + i * firstDifference + growth * i * (i - 1) / 2)",
+      "lastDifference": "firstDifference + growth * (length - 2)"
+    },
+    "answer": "start + length * firstDifference + growth * length * (length - 1) / 2",
+    "mistakes": ["ans - growth", "ans + growth", "ans - growth + 1", "ans - 1", "ans - lastDifference + firstDifference", "ans + 1", "ans + 4"],
+    "contexts": [{ "text": { "en": "What will be the next term in the pattern?\n{sequence}, ___" } }],
+    "option": { "en": "{value}" }
+  },
+  {
+    "id": "perfect_squares",
+    "concept": "number patterns",
+    "name": "Perfect Squares Pattern",
+    "description": "Consecutive perfect squares. Find the next one.",
+    "tags": ["squares", "sequence", "pattern"],
+    "gradeLevel": "5-7",
+    "difficulties": { "medium": {} },
+    "variables": { "startBase": { "int": [1, 12] }, "length": { "int": [4, 5], "keep": true } },
+    "derive": {
+      "sequence": "list(i, 0, length - 1, (startBase + i) ^ 2)",
+      "next": "startBase + length"
+    },
+    "answer": "next ^ 2",
+    "mistakes": ["(next + 1) ^ 2", "ans - 2", "ans - 1", "ans - 9", "ans + 5", "ans + 10", "ans + 2"],
+    "contexts": [{ "text": { "en": "What will be the next term in the pattern?\n{sequence}, ___" } }],
+    "option": { "en": "{value}" }
+  },
+  {
+    "id": "alternating_multiplier",
+    "concept": "number patterns",
+    "name": "Alternating Multiplier Pattern",
+    "description": "Two mixed sequences: odd places multiply by 2, even places by 3. Find the next term.",
+    "tags": ["alternating", "multiply", "pattern"],
+    "gradeLevel": "6-8",
+    "difficulties": { "hard": {} },
+    "variables": { "x1": { "int": [2, 15] }, "x2": { "int": [2, 12] } },
+    "derive": { "sequence": "list(i, 0, 4, i % 2 == 0 ? x1 * 2 ^ (i / 2) : x2 * 3 ^ ((i - 1) / 2))" },
+    "conditions": ["x1 != x2"],
+    "answer": "x2 * 9",
+    "mistakes": ["x2 * 6", "x1 * 8", "x1 * 4 + x2", "x2 * 12", "x2 * 9 + x2", "x1 * 12"],
+    "contexts": [{ "text": { "en": "What will be the next term in the pattern?\n{sequence}, ___" } }],
+    "option": { "en": "{value}" }
+  }
+]

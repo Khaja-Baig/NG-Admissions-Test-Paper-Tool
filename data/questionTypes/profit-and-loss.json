@@ -1,0 +1,121 @@
+[
+  {
+    "id": "pl_simple_cp_sp",
+    "concept": "profit and loss",
+    "name": "Profit & Loss — Simple CP vs SP",
+    "description": "Bought at one price, sold at another. Profit or loss, and how much?",
+    "tags": ["profit", "loss", "cost price", "selling price"],
+    "gradeLevel": "5-7",
+    "difficulties": { "easy": {} },
+    "variables": {
+      "name": { "pool": "names" },
+      "item": { "pick": ["notebook", "cap", "book", "toy car", "water bottle", "lunch box", "pencil box"] },
+      "costPrice": { "int": [50, 200] },
+      "sellingPrice": { "int": [30, 250] }
+    },
+    "derive": { "type": "sellingPrice > costPrice ? 'profit' : 'loss'", "other": "sellingPrice > costPrice ? 'loss' : 'profit'" },
+    "conditions": ["abs(sellingPrice - costPrice) >= 5"],
+    "answer": { "kind": "type", "value": "abs(sellingPrice - costPrice)" },
+    "mistakes": [
+      { "kind": "other", "value": "ans.value" },
+      { "kind": "type", "value": "costPrice + sellingPrice" },
+      { "kind": "other", "value": "costPrice + sellingPrice" },
+      { "kind": "type", "value": "ans.value + 10" },
+      { "kind": "other", "value": "ans.value + 10" },
+      { "kind": "type", "value": "ans.value - 10" }
+    ],
+    "words": { "profit": { "en": "Profit" }, "loss": { "en": "Loss" } },
+    "contexts": [{ "text": { "en": "{name} buys a {item} for ₹{costPrice} and sells it for ₹{sellingPrice}.\nDid {name.he} make a profit or a loss? How much?" } }],
+    "option": { "en": "{kind} of ₹{value}" }
+  },
+  {
+    "id": "pl_target_profit_sp",
+    "concept": "profit and loss",
+    "name": "Profit & Loss — Target Profit, Find SP",
+    "description": "Find the selling price that gives a wanted profit.",
+    "tags": ["profit", "target", "selling price"],
+    "gradeLevel": "6-8",
+    "difficulties": { "medium": {} },
+    "variables": {
+      "name": { "pool": "names" },
+      "item": { "pick": ["chair", "table fan", "school bag", "stool", "wall clock", "lamp", "suitcase"] },
+      "costPrice": { "int": [100, 800] },
+      "targetProfit": { "int": [50, 300] }
+    },
+    "conditions": ["costPrice > targetProfit"],
+    "answer": "costPrice + targetProfit",
+    "mistakes": ["costPrice - targetProfit", "costPrice", "targetProfit", "ans + 10", "ans - 10", "ans + 100"],
+    "contexts": [{ "text": { "en": "{name} buys a {item} for ₹{costPrice}.\n{name.He} wants to make an exact profit of ₹{targetProfit}.\nAt what price should {name.he} sell the {item}?" } }],
+    "option": { "en": "₹{value}" }
+  },
+  {
+    "id": "pl_bulk_buy",
+    "concept": "profit and loss",
+    "name": "Profit & Loss — Bulk Buy",
+    "description": "Bought by the kg, sold for one total. Find the profit or loss.",
+    "tags": ["profit", "bulk", "wholesale", "retail"],
+    "gradeLevel": "6-8",
+    "difficulties": { "medium": {} },
+    "variables": {
+      "item": { "pick": ["oranges", "apples", "mangoes", "onions", "potatoes", "grapes", "tomatoes"] },
+      "quantity": { "int": [3, 12] },
+      "costPerUnit": { "int": [20, 60] },
+      "totalSelling": { "int": ["round(quantity * costPerUnit * 0.7)", "round(quantity * costPerUnit * 1.4)"] }
+    },
+    "derive": {
+      "totalCost": "quantity * costPerUnit",
+      "type": "totalSelling > totalCost ? 'profit' : 'loss'",
+      "other": "totalSelling > totalCost ? 'loss' : 'profit'"
+    },
+    "conditions": ["abs(totalSelling - totalCost) >= 5"],
+    "answer": { "kind": "type", "value": "abs(totalSelling - totalCost)" },
+    "mistakes": [
+      { "kind": "other", "value": "ans.value" },
+      { "kind": "type", "value": "totalCost" },
+      { "kind": "other", "value": "totalSelling" },
+      { "kind": "type", "value": "totalSelling - costPerUnit" },
+      { "kind": "other", "value": "totalSelling - costPerUnit" },
+      { "kind": "type", "value": "ans.value + 10" }
+    ],
+    "words": { "profit": { "en": "Profit" }, "loss": { "en": "Loss" } },
+    "contexts": [{ "text": { "en": "A trader buys {quantity} kg of {item} at ₹{costPerUnit} per kg\nand sells all the {item} for ₹{totalSelling}.\nFind the profit or loss." } }],
+    "option": { "en": "{kind} of ₹{value}" }
+  },
+  {
+    "id": "pl_split_selling",
+    "concept": "profit and loss",
+    "name": "Profit & Loss — Split Selling",
+    "description": "Some items sold at one price, the rest at another. Find the total profit or loss.",
+    "tags": ["profit", "loss", "split", "partial selling"],
+    "gradeLevel": "7-9",
+    "difficulties": { "hard": {} },
+    "variables": {
+      "item": { "pick": [{ "one": "pen", "many": "pens" }, { "one": "notebook", "many": "notebooks" }, { "one": "cup", "many": "cups" }, { "one": "soap", "many": "soaps" }, { "one": "candle", "many": "candles" }] },
+      "totalItems": { "int": [10, 20] },
+      "costPerUnit": { "int": [15, 30] },
+      "soldCount": { "int": ["floor(totalItems / 2)", "totalItems - 2"] },
+      "sellingPrice1": { "int": [12, 35] },
+      "sellingPrice2": { "int": [12, 35] }
+    },
+    "derive": {
+      "remainingCount": "totalItems - soldCount",
+      "totalCost": "totalItems * costPerUnit",
+      "totalSelling": "soldCount * sellingPrice1 + remainingCount * sellingPrice2",
+      "type": "totalSelling > totalCost ? 'profit' : 'loss'",
+      "other": "totalSelling > totalCost ? 'loss' : 'profit'"
+    },
+    "conditions": ["sellingPrice1 != sellingPrice2", "abs(totalSelling - totalCost) >= 5"],
+    "answer": { "kind": "type", "value": "abs(totalSelling - totalCost)" },
+    "mistakes": [
+      { "kind": "other", "value": "ans.value" },
+      { "kind": "sellingPrice1 > costPerUnit ? 'profit' : 'loss'", "value": "abs(soldCount * (sellingPrice1 - costPerUnit))" },
+      { "kind": "sellingPrice2 > costPerUnit ? 'profit' : 'loss'", "value": "abs(remainingCount * (sellingPrice2 - costPerUnit))" },
+      { "kind": "type", "value": "abs(totalItems * (sellingPrice1 - costPerUnit))" },
+      { "kind": "type", "value": "ans.value + 10" },
+      { "kind": "other", "value": "ans.value + 5" }
+    ],
+    "words": { "profit": { "en": "Profit" }, "loss": { "en": "Loss" } },
+    "contexts": [{ "text": { "en": "A shopkeeper buys {totalItems} {item.many} at ₹{costPerUnit} per {item.one}.\nHe sells {soldCount} {item.many} at ₹{sellingPrice1} per {item.one} and\nthe remaining {remainingCount} {item.many} at ₹{sellingPrice2} per {item.one}.\nWhat is his total profit or loss?" } }],
+    "option": { "en": "{kind} of ₹{value}" }
+  }
+]

@@ -1,0 +1,189 @@
+// Tests for the question engine.   Run: npm run test:engine
+//
+// Correctness is checked against the original rule files in rules/, which were
+// written separately: each one re-checks the answers the new engine gives.
+
+const assert = require('assert');
+const { evaluate } = require('../engine/expression');
+const { generate, vary, render, checkType, solve, signatureOf } = require('../engine');
+const { getType, listTypes } = require('../engine/registry');
+const { getRule, listRuleIds } = require('../rules/ruleRegistry');
+const { tellCount } = require('../engine/options');
+const { schoolRuleMap } = require('../data/schoolConfigs.json');
+
+const SAMPLES = 400;
+let passed = 0, failed = 0;
+function test(name, fn) {
+    try { fn(); passed++; console.log(`  ✅ ${name}`); }
+    catch (err) { failed++; console.log(`  ❌ ${name}\n     ${err.message}`); }
+}
+const made = new Map(); // the same samples are used by every test
+const eachQuestion = (type, fn, n = SAMPLES) => {
+    for (const difficulty of Object.keys(type.difficulties)) {
+        const key = `${type.id}/${difficulty}`;
+        if (!made.has(key)) {
+            made.set(key, Array.from({ length: SAMPLES }, (_, seed) => generate(type, { difficulty, seed })));
+        }
+        made.get(key).slice(0, n).forEach(fn);
+    }
+};
+const answerOf = q => q.options[q.correct];
+
+console.log('\nFormula language');
+test('follows normal order of operations', () => {
+    assert.strictEqual(evaluate('2 + 3 * 4 ^ 2 / 8', {}), 8);
+    assert.strictEqual(evaluate('-2 ^ 2', {}), -4);
+    assert.strictEqual(evaluate('10 - 3 - 2', {}), 5);
+    assert.strictEqual(evaluate("a > 1 && !(b == 2) ? 'yes' : 'no'", { a: 2, b: 3 }), 'yes');
+    assert.deepStrictEqual(evaluate('list(i, 0, 3, a + i * 2)', { a: 1 }), [1, 3, 5, 7]);
+});
+test('cannot reach JavaScript internals', () => {
+    for (const bad of ['constructor', 'a.constructor', 'a.__proto__', 'process', 'toString()', 'a = 1', 'a[0]', '1 +', 'list(i, 0, 999999, i)']) {
+        assert.throws(() => evaluate(bad, { a: {} }), undefined, bad);
+    }
+});
+
+console.log('\nQuestion types');
+test('all original question types are present', () => {
+    assert.deepStrictEqual(listTypes().map(t => t.id).sort(), listRuleIds().sort());
+});
+test('every slot in every school blueprint can be filled', () => {
+    for (const concepts of Object.values(schoolRuleMap)) {
+        for (const [concept, slots] of Object.entries(concepts)) {
+            for (const { ruleId, difficulty } of slots) {
+                assert.strictEqual(getType(ruleId).concept, concept, ruleId);
+                generate(getType(ruleId), { difficulty });
+            }
+        }
+    }
+});
+for (const type of listTypes()) {
+    test(`${type.id} passes its own check`, () => assert.deepStrictEqual(checkType(type), []));
+}
+
+// What the original validate() needs, where the names differ
+const toOldQuestion = {
+    le_cashier_notes: s => ({ note1: s.money.a, note2: s.money.b, ...s }),
+    le_notes_with_ratio: s => ({ note1: s.money.a, note2: s.money.b, ...s }),
+    le_weight_with_ratio: s => ({ ...s.sacks, ...s }),
+};
+const toOldAnswer = {
+    le_cashier_notes: a => ({ count1: a.x, count2: a.y }),
+    le_notebook_pen_combo: a => ({ notebooks: a.x, pens: a.y }),
+};
+console.log('\nAnswers agree with the original rules');
+for (const type of listTypes()) {
+    // The original only knows its one fixed sequence, so these are worked out here
+    const own = {
+        increasing_difference: s => {
+            const d = s.sequence.slice(1).map((v, i) => v - s.sequence[i]);
+            return s.sequence.at(-1) + d.at(-1) + (d[1] - d[0]);
+        },
+        perfect_squares: s => (Math.sqrt(s.sequence.at(-1)) + 1) ** 2,
+    }[type.id];
+    test(type.id, () => eachQuestion(type, q => {
+        const { scope } = solve(type, q.values);
+        const answer = answerOf(q);
+        if (own) return assert.strictEqual(answer.value, own(scope));
+        const old = (toOldQuestion[type.id] || (s => s))(scope);
+        const oldAnswer = (toOldAnswer[type.id] || (a => a.value))(answer);
+        assert(getRule(type.id).validate(old, oldAnswer), `${JSON.stringify(scope)} -> ${JSON.stringify(answer)}`);
+        if (scope.type) assert.strictEqual(answer.kind, scope.type);
+    }));
+}
+
+console.log('\nOptions');
+test('four different options, all positive, one correct', () => {
+    for (const type of listTypes()) eachQuestion(type, q => {
+        const { options } = render(type, q);
+        assert.strictEqual(new Set(options.map(o => o.text)).size, 4, type.id);
+        for (const o of q.options) for (const v of Object.values(o)) assert(typeof v !== 'number' || v > 0, type.id);
+    }, 150);
+});
+test('no wrong pair of counts is also correct', () => {
+    for (const id of ['le_cashier_notes', 'le_notebook_pen_combo']) eachQuestion(getType(id), q => {
+        const { scope } = solve(getType(id), q.values);
+        const right = q.options.filter(o => evaluate(getType(id).alsoCorrectWhen, { ...scope, ...o }));
+        assert.strictEqual(right.length, 1);
+    });
+});
+test('profit and loss both appear in the options', () => {
+    for (const type of listTypes().filter(t => t.answer.kind)) eachQuestion(type, q => {
+        assert.strictEqual(new Set(q.options.map(o => o.kind)).size, 2, type.id);
+    });
+});
+test('guessing tricks do not beat luck by much (25% is pure luck)', () => {
+    const size = o => Object.values(o).find(v => typeof v === 'number');
+    const byRank = r => q => [...q.options].sort((a, b) => size(a) - size(b))[r];
+    // Choose the option that stands out the most, first one on a tie
+    const oddOneOut = q => q.options.map(o => [tellCount(o, q.options.filter(x => x !== o)), o])
+        .reduce((a, b) => (b[0] > a[0] ? b : a))[1];
+    const tricks = { smallest: byRank(0), second: byRank(1), third: byRank(2), largest: byRank(3), 'odd one out': oddOneOut };
+    const tooEasy = [];
+    for (const type of listTypes()) {
+        for (const [name, guess] of Object.entries(tricks)) {
+            let hits = 0, n = 0;
+            eachQuestion(type, q => { n++; if (guess(q) === answerOf(q)) hits++; });
+            if (hits / n > 0.45) tooEasy.push(`${type.id}: "${name}" is right ${Math.round(100 * hits / n)}%`);
+        }
+    }
+    assert.deepStrictEqual(tooEasy, []);
+});
+
+console.log('\nVariations');
+test('same structure and wording, different values and answer', () => {
+    for (const type of listTypes()) eachQuestion(type, (q, seed) => {
+        const v = vary(type, q, { seed });
+        assert.strictEqual(v.context, q.context);
+        assert.strictEqual(v.difficulty, q.difficulty);
+        assert.notDeepStrictEqual(answerOf(v), answerOf(q), type.id);
+        const variables = { ...type.variables, ...type.difficulties[q.difficulty] };
+        for (const [name, spec] of Object.entries(variables)) {
+            if (spec.keep) assert.strictEqual(v.values[name], q.values[name], `${type.id}.${name}`);
+            else if (spec.pool) assert.notDeepStrictEqual(v.values[name], q.values[name], `${type.id}.${name}`);
+        }
+    }, 100);
+});
+test('does not repeat questions already used', () => {
+    const type = getType('perfect_squares');
+    const avoid = new Set();
+    for (let i = 0; i < 20; i++) {
+        const s = signatureOf(generate(type, { avoid }));
+        assert(!avoid.has(s));
+        avoid.add(s);
+    }
+});
+test('the same seed gives the same question', () => {
+    for (const type of listTypes()) assert.deepStrictEqual(generate(type, { seed: 5 }), generate(type, { seed: 5 }));
+});
+
+console.log('\nNew content without code');
+const sample = {
+    id: 'speed', concept: 'speed and distance', name: 'Speed', description: 'Find distance',
+    difficulties: { easy: {} },
+    variables: { name: { pool: 'names', where: 'female' }, speed: { int: [20, 60], step: 5 }, hours: { int: [2, 6] } },
+    answer: 'speed * hours', mistakes: ['speed + hours', 'speed * (hours + 1)'],
+    contexts: [{ text: { en: '{name} travels at {speed} km per hour for {hours} hours. How far?', xx: 'XX {speed} {hours}' } }],
+    option: { en: '{value} km', xx: '{value} xx' }
+};
+test('a new concept works from data alone', () => {
+    assert.deepStrictEqual(checkType(sample), []);
+    const q = generate(sample, { seed: 1 });
+    assert.strictEqual(q.values.name.female, true);
+    assert.strictEqual(answerOf(q).value, q.values.speed * q.values.hours);
+});
+test('another language keeps the same numbers and correct letter', () => {
+    const q = generate(sample, { seed: 1 });
+    const en = render(sample, q, 'en'), xx = render(sample, q, 'xx');
+    assert.strictEqual(en.correctLetter, xx.correctLetter);
+    assert.deepStrictEqual(en.options.map(o => parseInt(o.text)), xx.options.map(o => parseInt(o.text)));
+});
+test('mistakes in a question type are reported', () => {
+    assert.match(checkType({ ...sample, answer: 'speeed * hours' })[0], /speeed/);
+    assert.match(checkType({ ...sample, conditions: ['1 == 2'] })[0], /limits are too tight/);
+    assert.match(checkType({ ...sample, option: { en: 'km' } })[0], /look the same/);
+    assert.match(checkType({ ...sample, answer: undefined })[0], /"answer" is missing/);
+});
+
+console.log(`\n${passed} passed, ${failed} failed\n`);
+process.exit(failed ? 1 : 0);

@@ -10,7 +10,7 @@
 //   GET  /api/health                    — health check (uptime, version, rules)
 //   GET  /api/rules                     — list all rules (id, name, concept, tags, …)
 //   GET  /api/rules/:id                 — single rule metadata
-//   POST /api/rules/:id/generate        — generate a question  { difficulty?, params? }
+//   POST /api/rules/:id/generate        — generate a question  { difficulty? }
 //   POST /api/rules/:id/generate-batch  — generate N questions { difficulty, count }
 //   GET  /api/schools                   — list all schools with labels
 //   GET  /api/schools/:id/config        — full concept/slot config for a school
@@ -29,10 +29,9 @@ const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
 const logger = require('./logger');
 
-// --- Rule engine imports (CommonJS, same modules the browser bundle uses) ---
-const { getRule, listRules, listRuleIds } = require('../rules/ruleRegistry');
-const { createOptions, shuffle } = require('../rules/utils');
-const { generateMCQOptions, shuffleOptionsWithAnswer } = require('../rules/mcqHelpers');
+// --- Question engine ---
+const { getType, listTypes } = require('../engine/registry');
+const { generate, render, signatureOf } = require('../engine');
 
 // --- Data layer (Firestore-first, JSON fallback) ---
 const dataLoader = require('./dataLoader');
@@ -106,8 +105,6 @@ app.get('/', (req, res) => {
 // INPUT VALIDATION HELPERS
 // ============================================================================
 
-const VALID_RULE_IDS = new Set(listRuleIds());
-
 function validateSchool(school) {
     if (!school || typeof school !== 'string') {
         return 'Missing required field: "school"';
@@ -127,14 +124,14 @@ function validateRuleId(id) {
     const sanitized = id.trim();
     if (sanitized.length > 100) return 'Rule ID too long';
     if (!/^[a-z0-9_]+$/.test(sanitized)) return `Invalid rule ID format: "${id}"`;
-    return null; // format valid (existence checked via getRule)
+    return null; // format valid (existence checked via getType)
 }
 
 function validateDifficulty(difficulty, rule) {
     if (!difficulty) return null; // optional, will use default
     if (typeof difficulty !== 'string') return 'Difficulty must be a string';
     const sanitized = difficulty.trim().toLowerCase();
-    const validDiffs = Object.keys(rule.difficultyConfig || {});
+    const validDiffs = Object.keys(rule.difficulties);
     if (!validDiffs.includes(sanitized)) {
         return `Unknown difficulty "${difficulty}" for rule "${rule.id}". Valid: ${validDiffs.join(', ')}`;
     }
@@ -146,6 +143,31 @@ function validateCount(count) {
     if (isNaN(n) || n < 1) return 'Count must be a positive integer';
     if (n > 100) return 'Count cannot exceed 100';
     return null; // valid
+}
+
+// ============================================================================
+// QUESTION HELPERS
+// ============================================================================
+
+// "mcq" means the answer is a combination, not one number
+const answerTypeOf = type =>
+    typeof type.answer === 'object' && !('value' in type.answer) ? 'mcq' : 'numeric';
+
+/** A generated question in the shape the browser app uses. */
+function toApiQuestion(type, question) {
+    const { text, options, correctLetter } = render(type, question);
+    const answer = question.options[question.correct];
+    const isMCQ = answerTypeOf(type) === 'mcq';
+    return {
+        ruleId: type.id,
+        question: text,
+        answer: isMCQ ? null : answer.value,
+        isMCQ,
+        correctAnswer: isMCQ ? options[question.correct].text : null,
+        type: answer.kind || null,
+        displayOptions: options,
+        correctLetter
+    };
 }
 
 // ============================================================================
@@ -169,7 +191,7 @@ app.get('/api/health', (req, res) => {
         uptime: `${Math.floor(uptimeMs / 1000)}s`,
         uptimeMs,
         env: NODE_ENV,
-        rules: listRuleIds().length,
+        rules: listTypes().length,
         schools: dataLoader.listSchools().length,
         dataSource: dataLoader.getDataSource(),
         timestamp: new Date().toISOString()
@@ -183,15 +205,15 @@ app.get('/api/health', (req, res) => {
  * Returns an array of rule summaries.
  */
 app.get('/api/rules', (req, res) => {
-    const rules = listRules().map(r => ({
+    const rules = listTypes().map(r => ({
         id: r.id,
         name: r.name,
         description: r.description,
         concept: r.concept,
         tags: r.tags,
         gradeLevel: r.gradeLevel,
-        answerType: r.answerType,
-        difficulties: Object.keys(r.difficultyConfig || {})
+        answerType: answerTypeOf(r),
+        difficulties: Object.keys(r.difficulties)
     }));
     res.json({ rules });
 });
@@ -204,7 +226,7 @@ app.get('/api/rules/:id', (req, res) => {
     const idErr = validateRuleId(req.params.id);
     if (idErr) return res.status(400).json({ error: idErr });
 
-    const rule = getRule(req.params.id);
+    const rule = getType(req.params.id);
     if (!rule) return res.status(404).json({ error: `Rule "${req.params.id}" not found` });
 
     res.json({
@@ -214,25 +236,25 @@ app.get('/api/rules/:id', (req, res) => {
         concept: rule.concept,
         tags: rule.tags,
         gradeLevel: rule.gradeLevel,
-        answerType: rule.answerType,
-        difficulties: Object.keys(rule.difficultyConfig || {})
+        answerType: answerTypeOf(rule),
+        difficulties: Object.keys(rule.difficulties)
     });
 });
 
 /**
  * POST /api/rules/:id/generate
- * Body (optional): { difficulty: 'easy', params: { ... } }
+ * Body (optional): { difficulty: 'easy' }
  * Returns a generated question + answer.
  */
 app.post('/api/rules/:id/generate', generateLimiter, (req, res) => {
     const idErr = validateRuleId(req.params.id);
     if (idErr) return res.status(400).json({ error: idErr });
 
-    const rule = getRule(req.params.id);
+    const rule = getType(req.params.id);
     if (!rule) return res.status(404).json({ error: `Rule "${req.params.id}" not found` });
 
     try {
-        const { difficulty, params } = req.body || {};
+        const { difficulty } = req.body || {};
 
         // Validate difficulty if provided
         if (difficulty) {
@@ -240,75 +262,16 @@ app.post('/api/rules/:id/generate', generateLimiter, (req, res) => {
             if (diffErr) return res.status(400).json({ error: diffErr });
         }
 
-        let question;
+        // Default: pick a random difficulty
+        const diffs = Object.keys(rule.difficulties);
+        const chosen = difficulty || diffs[Math.floor(Math.random() * diffs.length)];
+        const question = toApiQuestion(rule, generate(rule, { difficulty: chosen }));
 
-        if (difficulty && rule.generateForDifficulty) {
-            question = rule.generateForDifficulty(difficulty);
-        } else if (params) {
-            question = rule.generate(params);
-        } else {
-            // Default: pick a random difficulty
-            const diffs = Object.keys(rule.difficultyConfig || {});
-            const randDiff = diffs[Math.floor(Math.random() * diffs.length)];
-            question = rule.generateForDifficulty(randDiff);
-        }
-
-        // Attach formatted question text
-        if (rule.formatQuestion && question.questionData) {
-            question.formattedQuestion = rule.formatQuestion(question.questionData);
-        }
-
-        res.json({ ruleId: rule.id, question });
+        res.json({ ruleId: rule.id, question: { ...question, formattedQuestion: question.question } });
     } catch (err) {
         res.status(400).json({ error: err.message });
     }
 });
-
-// ── Helper: build display options for a generated question ──────────────────
-function buildDisplayOptions(rule, questionData, answer) {
-    let displayOptions = [];
-    let correctLetter = '';
-
-    if (questionData.isMCQ) {
-        // String-based MCQ (e.g. cashier notes, notebook pen combo)
-        let correctAnswer = '';
-        if (answer && typeof answer === 'object') {
-            if (answer.count1 != null && answer.count2 != null) {
-                const l1 = questionData.label1 || 'type 1';
-                const l2 = questionData.label2 || 'type 2';
-                correctAnswer = `${answer.count1} of ${l1} and ${answer.count2} of ${l2}`;
-            } else if (answer.notebooks != null && answer.pens != null) {
-                correctAnswer = `${answer.notebooks} notebooks and ${answer.pens} pens`;
-            }
-        }
-        const options = generateMCQOptions(correctAnswer);
-        const shuffled = shuffleOptionsWithAnswer(options, correctAnswer);
-        displayOptions = shuffled.options.map((opt, i) => ({
-            letter: String.fromCharCode(65 + i), text: opt
-        }));
-        correctLetter = shuffled.correctLetter;
-    } else {
-        // Numeric answer MCQ
-        const numericAnswer = typeof answer === 'object' ? null : answer;
-        if (numericAnswer != null) {
-            const { options, correctLetter: cl } = createOptions(numericAnswer);
-            correctLetter = cl;
-            displayOptions = options.map((opt, i) => {
-                const letter = String.fromCharCode(65 + i);
-                let displayOpt = opt;
-                if (questionData.type && opt === numericAnswer) {
-                    displayOpt = `${questionData.type.charAt(0).toUpperCase() + questionData.type.slice(1)} of ₹${opt}`;
-                } else if (questionData.type) {
-                    const randType = Math.random() < 0.5 ? 'Profit' : 'Loss';
-                    displayOpt = `${randType} of ₹${opt}`;
-                }
-                return { letter, text: String(displayOpt) };
-            });
-        }
-    }
-
-    return { displayOptions, correctLetter };
-}
 
 /**
  * POST /api/rules/:id/generate-batch
@@ -319,7 +282,7 @@ app.post('/api/rules/:id/generate-batch', generateLimiter, (req, res) => {
     const idErr = validateRuleId(req.params.id);
     if (idErr) return res.status(400).json({ error: idErr });
 
-    const rule = getRule(req.params.id);
+    const rule = getType(req.params.id);
     if (!rule) return res.status(404).json({ error: `Rule "${req.params.id}" not found` });
 
     const { difficulty, count = 1 } = req.body || {};
@@ -329,7 +292,7 @@ app.post('/api/rules/:id/generate-batch', generateLimiter, (req, res) => {
     if (countErr) return res.status(400).json({ error: countErr });
 
     // Validate difficulty
-    const diffKey = difficulty || Object.keys(rule.difficultyConfig || {})[0];
+    const diffKey = difficulty || Object.keys(rule.difficulties)[0];
     if (difficulty) {
         const diffErr = validateDifficulty(difficulty, rule);
         if (diffErr) return res.status(400).json({ error: diffErr });
@@ -338,29 +301,16 @@ app.post('/api/rules/:id/generate-batch', generateLimiter, (req, res) => {
     const n = Math.min(Math.max(parseInt(count) || 1, 1), 100);
 
     const questions = [];
-    let attempts = 0;
-    const maxAttempts = n * 50;
-
-    while (questions.length < n && attempts < maxAttempts) {
-        attempts++;
-        try {
-            const { questionData, answer } = rule.generateForDifficulty(diffKey);
-            const questionText = rule.formatQuestion(questionData);
-            const { displayOptions, correctLetter } = buildDisplayOptions(rule, questionData, answer);
-
-            questions.push({
-                question: questionText,
-                answer: typeof answer === 'object' ? null : answer,
-                isMCQ: !!questionData.isMCQ,
-                correctAnswer: questionData.isMCQ ? (displayOptions.find(o => o.letter === correctLetter) || {}).text || '' : null,
-                type: questionData.type || null,
-                ruleId: rule.id,
-                displayOptions,
-                correctLetter
-            });
-        } catch (e) {
-            continue; // retry on constraint failures
+    const used = new Set();
+    try {
+        while (questions.length < n) {
+            const question = generate(rule, { difficulty: diffKey, avoid: used });
+            used.add(signatureOf(question));
+            questions.push(toApiQuestion(rule, question));
         }
+    } catch (err) {
+        // No more different questions left: return the ones we have, never repeats
+        logger.warn(`${rule.id}: ${questions.length} of ${n} generated: ${err.message}`);
     }
 
     res.json({
@@ -460,34 +410,13 @@ app.post('/api/papers/generate', generateLimiter, (req, res) => {
     const conceptSeen = {};
 
     for (const slot of slots) {
-        const rule = getRule(slot.ruleId);
+        const rule = getType(slot.ruleId);
         if (!rule) {
             return res.status(500).json({ error: `Rule "${slot.ruleId}" not found in registry` });
         }
 
         try {
-            const generated = rule.generateForDifficulty(slot.difficulty);
-
-            // Format the question text
-            let formattedQuestion = '';
-            if (rule.formatQuestion && generated.questionData) {
-                formattedQuestion = rule.formatQuestion(generated.questionData);
-            }
-
-            // Build display options (MCQ choices) server-side
-            const { displayOptions, correctLetter } = buildDisplayOptions(rule, generated.questionData, generated.answer);
-
-            // For MCQ rules, build the correctAnswer string
-            let correctAnswer = null;
-            if (generated.questionData.isMCQ && generated.answer && typeof generated.answer === 'object') {
-                if (generated.answer.count1 != null && generated.answer.count2 != null) {
-                    const l1 = generated.questionData.label1 || 'type 1';
-                    const l2 = generated.questionData.label2 || 'type 2';
-                    correctAnswer = `${generated.answer.count1} of ${l1} and ${generated.answer.count2} of ${l2}`;
-                } else if (generated.answer.notebooks != null && generated.answer.pens != null) {
-                    correctAnswer = `${generated.answer.notebooks} notebooks and ${generated.answer.pens} pens`;
-                }
-            }
+            const question = toApiQuestion(rule, generate(rule, { difficulty: slot.difficulty }));
 
             // Track concept order (first occurrence)
             if (!conceptSeen[slot.concept]) {
@@ -496,20 +425,13 @@ app.post('/api/papers/generate', generateLimiter, (req, res) => {
             }
 
             questions.push({
+                ...question,
                 slotLabel: slot.label,
                 concept: slot.concept,
-                ruleId: slot.ruleId,
                 ruleName: rule.name,
                 difficulty: slot.difficulty,
-                answerType: rule.answerType,
-                question: formattedQuestion,
-                answer: typeof generated.answer === 'object' ? null : generated.answer,
-                isMCQ: !!generated.questionData.isMCQ,
-                correctAnswer: correctAnswer,
-                type: generated.questionData.type || null,
-                displayOptions,
-                correctLetter,
-                formattedQuestion
+                answerType: answerTypeOf(rule),
+                formattedQuestion: question.question
             });
         } catch (err) {
             return res.status(500).json({
@@ -625,7 +547,7 @@ app.put('/api/admin/schools/:id', verifyAdmin, async (req, res) => {
                 if (!slot.ruleId || !slot.difficulty) {
                     return res.status(400).json({ error: `Each slot in "${conceptKey}" must have "ruleId" and "difficulty"` });
                 }
-                const rule = getRule(slot.ruleId);
+                const rule = getType(slot.ruleId);
                 if (!rule) {
                     return res.status(400).json({ error: `Unknown rule "${slot.ruleId}" in concept "${conceptKey}"` });
                 }
@@ -742,7 +664,7 @@ async function startServer() {
         logger.info(`NG Admissions API running`, {
             port: PORT,
             env: NODE_ENV,
-            rules: listRuleIds().length,
+            rules: listTypes().length,
             schools: ds.schools,
             dataSource: ds.source,
             url: `http://0.0.0.0:${PORT}`
