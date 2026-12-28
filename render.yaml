@@ -16,6 +16,10 @@ services:
         value: production
       - key: RATE_LIMIT_API_MAX
         value: 1000
+      - key: FIREBASE_PROJECT_ID
+        value: exam-paper-generator-44a6e
+      - key: FIREBASE_SERVICE_ACCOUNT_JSON
+        sync: false   # the whole text of the service account file, needed for Setup
       - key: ANTHROPIC_API_KEY
         sync: false   # optional: a paid key, only for the logins in AI_OWNER_EMAILS
       - key: CLAUDE_MODEL
