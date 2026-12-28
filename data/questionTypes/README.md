@@ -14,7 +14,7 @@ To add one, add an entry here and run `npm test`, which checks every type.
 | `answer` | Formula, or named formulas when the answer has two parts. |
 | `steps` | How it is solved, as named formulas in order; the last one is the answer. Each must give a whole number. Shown as the working, and used to check the answer. |
 | `decimals` | `true` allows fractions and decimals. |
-| `mistakes` | Formulas for wrong options: what a student gets by a common error. |
+| `mistakes` | The wrong options: `{ "why": "Forgets the second kind", "is": formula }`. Each is what a student gets by one real mistake, never just a number near the answer. Give some smaller and some larger than the answer. `"slip": true` marks a small error in calculating; at most one option is a slip. |
 | `optionLimit` | Rule each wrong option must meet, e.g. `value < 100`. |
 | `alsoCorrectWhen` | Drops a wrong option that would in fact be right. |
 | `contexts` | One or more wordings, per language. A context may have its own `option`. |

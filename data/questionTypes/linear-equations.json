@@ -19,7 +19,17 @@
     "conditions": ["redSeats != greenSeats", "redCount != greenCount"],
     "answer": "redSeats * redCount + greenSeats * greenCount",
     "steps": { "first": "redSeats * redCount", "second": "greenSeats * greenCount", "result": "first + second" },
-    "mistakes": ["redSeats * greenCount + greenSeats * redCount", "redSeats + greenSeats", "redSeats * (redCount + greenCount)", "greenSeats * (redCount + greenCount)", "ans - 10", "ans + 10"],
+    "mistakes": [
+      { "why": "Swaps the two counts", "is": "redSeats * greenCount + greenSeats * redCount" },
+      { "why": "Uses the first size for all of them", "is": "redSeats * (redCount + greenCount)" },
+      { "why": "Uses the second size for all of them", "is": "greenSeats * (redCount + greenCount)" },
+      { "why": "Uses the average size for all of them", "is": "(redSeats + greenSeats) * (redCount + greenCount) / 2" },
+      { "why": "Adds without carrying", "is": "noCarry(redSeats * redCount, greenSeats * greenCount)" },
+      { "why": "Counts one too few of the second kind", "slip": true, "is": "redSeats * redCount + greenSeats * (greenCount - 1)" },
+      { "why": "Counts one too many of the first kind", "slip": true, "is": "redSeats * (redCount + 1) + greenSeats * greenCount" },
+      { "why": "Forgets the second kind", "is": "redSeats * redCount" },
+      { "why": "Forgets the first kind", "is": "greenSeats * greenCount" }
+    ],
     "contexts": [{ "text": { "en": "A {colours.a} bus has {redSeats} seats, whereas a {colours.b} bus has {greenSeats} seats.\nThe school arranges for {redCount} {colours.a} buses and {greenCount} {colours.b} buses.\nHow many people can travel in total?", "hi": "एक {colours.a|f} बस में {redSeats} सीटें हैं, जबकि एक {colours.b|f} बस में {greenSeats} सीटें हैं।\nस्कूल ने {redCount} {colours.a|f} बसों और {greenCount} {colours.b|f} बसों की व्यवस्था की है।\nकुल कितने लोग यात्रा कर सकते हैं?", "mr": "एका {colours.a|o} बसमध्ये {redSeats} आसने आहेत, तर एका {colours.b|o} बसमध्ये {greenSeats} आसने आहेत.\nशाळेने {redCount} {colours.a|o} बस आणि {greenCount} {colours.b|o} बसची व्यवस्था केली आहे.\nएकूण किती लोक प्रवास करू शकतात?" } }],
     "option": { "en": "{value}", "hi": "{value}", "mr": "{value}" }
   },
@@ -45,7 +55,17 @@
     "conditions": ["yellowCap != brownCap", "yellowCount != brownCount"],
     "answer": "yellowCap * yellowCount + brownCap * brownCount",
     "steps": { "first": "yellowCap * yellowCount", "second": "brownCap * brownCount", "result": "first + second" },
-    "mistakes": ["yellowCap * brownCount + brownCap * yellowCount", "yellowCap + brownCap", "yellowCap * (yellowCount + brownCount)", "brownCap * (yellowCount + brownCount)", "ans - 10", "ans + 10"],
+    "mistakes": [
+      { "why": "Swaps the two counts", "is": "yellowCap * brownCount + brownCap * yellowCount" },
+      { "why": "Uses the first size for all of them", "is": "yellowCap * (yellowCount + brownCount)" },
+      { "why": "Uses the second size for all of them", "is": "brownCap * (yellowCount + brownCount)" },
+      { "why": "Uses the average size for all of them", "is": "(yellowCap + brownCap) * (yellowCount + brownCount) / 2" },
+      { "why": "Adds without carrying", "is": "noCarry(yellowCap * yellowCount, brownCap * brownCount)" },
+      { "why": "Counts one too few of the second kind", "slip": true, "is": "yellowCap * yellowCount + brownCap * (brownCount - 1)" },
+      { "why": "Counts one too many of the first kind", "slip": true, "is": "yellowCap * (yellowCount + 1) + brownCap * brownCount" },
+      { "why": "Forgets the second kind", "is": "yellowCap * yellowCount" },
+      { "why": "Forgets the first kind", "is": "brownCap * brownCount" }
+    ],
     "contexts": [{ "text": { "en": "{name} has two types of boxes.\n{colours.a} boxes can hold {yellowCap} {item} each and {colours.b} boxes can hold {brownCap} {item} each. {name.He} uses {yellowCount} {colours.a} boxes and {brownCount} {colours.b} boxes.\nHow many {item} can {name.he} pack in total?", "hi": "{name} के पास दो तरह के डिब्बे हैं।\nहर {colours.a} डिब्बे में {yellowCap} {item} और हर {colours.b} डिब्बे में {brownCap} {item} आ {item|=सकते/सकती} हैं। वह {yellowCount} {colours.a} डिब्बे और {brownCount} {colours.b} डिब्बे इस्तेमाल {name.female ? 'करती' : 'करता'} है।\nवह कुल {item|=कितने/कितनी} {item} पैक कर {name.female ? 'सकती' : 'सकता'} है?", "mr": "{name}कडे दोन प्रकारचे खोके आहेत.\nप्रत्येक {colours.a|o} खोक्यात {yellowCap} {item} आणि प्रत्येक {colours.b|o} खोक्यात {brownCap} {item} मावतात. {name.female ? 'ती' : 'तो'} {yellowCount} {colours.a} खोके आणि {brownCount} {colours.b} खोके {name.female ? 'वापरते' : 'वापरतो'}.\n{name.female ? 'ती' : 'तो'} एकूण किती {item} पॅक करू {name.female ? 'शकते' : 'शकतो'}?" } }],
     "option": { "en": "{value} {item}", "hi": "{value} {item}", "mr": "{value} {item}" }
   },
@@ -85,11 +105,12 @@
     "answer": { "x": "count1", "y": "count2" },
     "steps": { "allSmall": "totalNotes * money.a", "extra": "totalAmount - allSmall", "more": "money.b - money.a", "large": "extra / more", "small": "totalNotes - large" },
     "mistakes": [
-      { "x": "count2", "y": "count1" },
-      { "x": "count1 + shift1", "y": "count2 - shift1" },
-      { "x": "count1 - shift2", "y": "count2 + shift2" },
-      { "x": "count1 + shift2", "y": "count2" },
-      { "x": "count1", "y": "count2 + shift1" }
+      { "why": "Mixes up the two kinds", "is": {"x": "count2", "y": "count1"} },
+      { "why": "The count fits, but not the amount", "is": {"x": "count1 + shift1", "y": "count2 - shift1"} },
+      { "why": "The count fits, but not the amount", "is": {"x": "count1 - shift2", "y": "count2 + shift2"} },
+      { "why": "The amount fits, but not the count", "is": {"x": "count1 + (isInt(money.b / money.a) ? 1 : 2) * money.b / money.a", "y": "count2 - (isInt(money.b / money.a) ? 1 : 2)"} },
+      { "why": "The amount fits, but not the count", "is": {"x": "count1 - (isInt(money.b / money.a) ? 1 : 2) * money.b / money.a", "y": "count2 + (isInt(money.b / money.a) ? 1 : 2)"} },
+      { "why": "Splits the count into two equal parts", "is": {"x": "totalNotes / 2", "y": "totalNotes / 2"} }
     ],
     "alsoCorrectWhen": "x + y == totalNotes && x * money.a + y * money.b == totalAmount",
     "contexts": [{ "text": { "en": "A cashier has ₹{totalAmount} in total. The money is only in ₹{money.a} {money.aKind} and ₹{money.b} {money.bKind}.\nThere are {totalNotes} {money.aKind == money.bKind ? money.aKind : 'coins and notes'} altogether. How many ₹{money.a} {money.aKind} and ₹{money.b} {money.bKind} can she have from the following?", "hi": "एक कैशियर के पास कुल ₹{totalAmount} हैं। सारे पैसे केवल ₹{money.a} के {money.aKind|o} और ₹{money.b} के {money.bKind|o} में हैं।\nकुल मिलाकर {totalNotes} {money.aKind == money.bKind ? money.aKind : 'coins and notes'} हैं। नीचे दिए गए विकल्पों में से, कैशियर के पास ₹{money.a} के कितने {money.aKind} और ₹{money.b} के कितने {money.bKind} हो सकते हैं?", "mr": "एका कॅशियरकडे एकूण ₹{totalAmount} आहेत. सर्व पैसे फक्त ₹{money.a} च्या {money.aKind|o}च्या आणि ₹{money.b} च्या {money.bKind|o}च्या स्वरूपात आहेत.\nएकूण {totalNotes} {money.aKind == money.bKind ? money.aKind : 'coins and notes'} आहेत. खालीलपैकी, कॅशियरकडे ₹{money.a} {money.aKind|=चे/च्या/ची} किती {money.aKind} आणि ₹{money.b} {money.bKind|=चे/च्या/ची} किती {money.bKind} असू शकतात?" } }],
@@ -124,12 +145,13 @@
     "answer": { "x": "notebooks", "y": "pens" },
     "steps": { "first": "notebooks * notebookPrice", "second": "pens * penPrice", "total": "first + second" },
     "mistakes": [
-      { "x": "pens", "y": "notebooks" },
-      { "x": "notebooks + shift1", "y": "pens - shift1" },
-      { "x": "notebooks - shift2", "y": "pens + shift2" },
-      { "x": "notebooks + shift2", "y": "pens" },
-      { "x": "notebooks", "y": "pens + shift1" },
-      { "x": "notebooks - shift1", "y": "pens" }
+      { "why": "Swaps the two numbers", "is": {"x": "pens", "y": "notebooks"} },
+      { "why": "The same number of things, but another price", "is": {"x": "notebooks + shift1", "y": "pens - shift1"} },
+      { "why": "The same number of things, but another price", "is": {"x": "notebooks - shift2", "y": "pens + shift2"} },
+      { "why": "Close to the total, but not exact", "is": {"x": "notebooks + 1", "y": "pens - round(notebookPrice / penPrice)"} },
+      { "why": "Close to the total, but not exact", "is": {"x": "notebooks - 1", "y": "pens + round(notebookPrice / penPrice)"} },
+      { "why": "Gives one for one, and forgets that the prices differ", "is": {"x": "notebooks + 1", "y": "pens - 1"} },
+      { "why": "Gives one for one, and forgets that the prices differ", "is": {"x": "notebooks - 1", "y": "pens + 1"} }
     ],
     "alsoCorrectWhen": "x * notebookPrice + y * penPrice == totalAmount",
     "contexts": [{ "text": { "en": "The price of one {items.a} is ₹{notebookPrice} and the price of one {items.b} is ₹{penPrice}.\nWhich of the following combinations costs exactly ₹{totalAmount}?", "hi": "एक {items.a|o} की कीमत ₹{notebookPrice} है और एक {items.b|o} की कीमत ₹{penPrice} है।\nनीचे दिए गए विकल्पों में से किसकी कुल कीमत ठीक ₹{totalAmount} है?", "mr": "एका {items.a|of} किंमत ₹{notebookPrice} आहे आणि एका {items.b|of} किंमत ₹{penPrice} आहे.\nखालीलपैकी कोणत्या पर्यायाची एकूण किंमत बरोबर ₹{totalAmount} आहे?" } }],
@@ -166,7 +188,17 @@
     "derive": { "totalAmount": "note2Count * (ratio * money.a + money.b)" },
     "answer": "note2Count",
     "steps": { "group": "ratio * money.a + money.b", "result": "totalAmount / group" },
-    "mistakes": ["round(totalAmount / (money.a + money.b))", "ratio * note2Count", "ans + 1", "ans - 1", "ans + 2", "ans - 2"],
+    "mistakes": [
+      { "why": "Gives the number of the other kind", "is": "ratio * note2Count" },
+      { "why": "Forgets that there are more of one kind", "is": "round(totalAmount / (money.a + money.b))" },
+      { "why": "Puts the \"times\" on the wrong kind", "is": "round(totalAmount / (money.a + ratio * money.b))" },
+      { "why": "Takes all the money to be in this kind", "is": "round(totalAmount / money.b)" },
+      { "why": "Counts every note at the larger value", "is": "round(totalAmount / ((ratio + 1) * money.b))" },
+      { "why": "Divides by the larger value and by the \"times\"", "is": "round(totalAmount / (ratio * money.b))" },
+      { "why": "Gives the number of both kinds together", "is": "(ratio + 1) * note2Count" },
+      { "why": "A small slip while dividing", "slip": true, "is": "ans + 1" },
+      { "why": "A small slip while dividing", "slip": true, "is": "ans - 1" }
+    ],
     "contexts": [{ "text": { "en": "{name} has ₹{totalAmount}. All {name.his} money is in ₹{money.a} {money.aKind} and ₹{money.b} {money.bKind}.\nThe number of ₹{money.a} {money.aKind} is {ratio} times the number of ₹{money.b} {money.bKind}.\nHow many ₹{money.b} {money.bKind} does {name.he} have?", "hi": "{name} के पास ₹{totalAmount} हैं। उसके सारे पैसे ₹{money.a} के {money.aKind|o} और ₹{money.b} के {money.bKind|o} में हैं।\n₹{money.a} के {money.aKind|o} की संख्या, ₹{money.b} के {money.bKind|o} की संख्या की {ratio} गुनी है।\n{name} के पास ₹{money.b} के कितने {money.bKind} हैं?", "mr": "{name}कडे ₹{totalAmount} आहेत. {name.female ? 'तिचे' : 'त्याचे'} सर्व पैसे ₹{money.a} च्या {money.aKind|o}च्या आणि ₹{money.b} च्या {money.bKind|o}च्या स्वरूपात आहेत.\n₹{money.a} च्या {money.aKind|o}ची संख्या ₹{money.b} च्या {money.bKind|o}च्या संख्येच्या {ratio} पट आहे.\n{name}कडे ₹{money.b} {money.bKind|=चे/च्या/ची} किती {money.bKind} आहेत?" } }],
     "option": { "en": "{value}", "hi": "{value}", "mr": "{value}" }
   },
@@ -203,7 +235,16 @@
     "conditions": ["r1 != r2"],
     "answer": "r1 * multiplier",
     "steps": { "group": "sacks.w1 * r1 + sacks.w2 * r2", "groups": "totalWeight / group", "result": "groups * r1" },
-    "mistakes": ["r2 * multiplier", "multiplier", "(r1 + r2) * multiplier", "round(totalWeight / (sacks.w1 + sacks.w2))", "ans + r1", "ans - 6"],
+    "mistakes": [
+      { "why": "Gives the number of the other sacks", "is": "r2 * multiplier" },
+      { "why": "Stops at the number of groups", "is": "multiplier" },
+      { "why": "Gives the number of all the sacks", "is": "(r1 + r2) * multiplier" },
+      { "why": "Forgets the ratio", "is": "round(totalWeight / (sacks.w1 + sacks.w2))" },
+      { "why": "Swaps the two numbers of the ratio", "is": "r1 * round(totalWeight / (sacks.w1 * r2 + sacks.w2 * r1))" },
+      { "why": "Takes all the weight to be this kind of sack", "is": "round(totalWeight / sacks.w1)" },
+      { "why": "Counts one group too many", "slip": true, "is": "ans + r1" },
+      { "why": "Counts one group too few", "slip": true, "is": "ans - r1" }
+    ],
     "contexts": [{ "text": { "en": "The weight of one {sacks.item1} sack is {sacks.w1} kg, and the weight of one {sacks.item2} sack is {sacks.w2} kg. For every {r1} {sacks.item1} sacks, you have {r2} {sacks.item2} sacks.\n(Example: If there are {r2} {sacks.item2} sacks, then there are {r1} {sacks.item1} sacks. If there are {r2 * 2} {sacks.item2} sacks, then there are {r1 * 2} {sacks.item1} sacks, and so on.)\nThe total weight of all the sacks is {totalWeight} kg. How many {sacks.item1} sacks are there?", "hi": "{sacks.item1} की एक बोरी का वज़न {sacks.w1} किलो है, और {sacks.item2} की एक बोरी का वज़न {sacks.w2} किलो है। {sacks.item1} की हर {r1} बोरियों के साथ {sacks.item2} की {r2} बोरियाँ हैं।\n(उदाहरण: अगर {sacks.item2} की {r2} बोरियाँ हैं, तो {sacks.item1} की {r1} बोरियाँ हैं। अगर {sacks.item2} की {r2 * 2} बोरियाँ हैं, तो {sacks.item1} की {r1 * 2} बोरियाँ हैं, और इसी तरह आगे।)\nसभी बोरियों का कुल वज़न {totalWeight} किलो है। {sacks.item1} की कितनी बोरियाँ हैं?", "mr": "{sacks.item1}च्या एका पोत्याचे वजन {sacks.w1} किलो आहे आणि {sacks.item2}च्या एका पोत्याचे वजन {sacks.w2} किलो आहे. {sacks.item1}च्या दर {r1} पोत्यांमागे {sacks.item2}ची {r2} पोती आहेत.\n(उदाहरण: जर {sacks.item2}ची {r2} पोती असतील, तर {sacks.item1}ची {r1} पोती आहेत. जर {sacks.item2}ची {r2 * 2} पोती असतील, तर {sacks.item1}ची {r1 * 2} पोती आहेत, आणि असेच पुढे.)\nसर्व पोत्यांचे एकूण वजन {totalWeight} किलो आहे. {sacks.item1}ची किती पोती आहेत?" } }],
     "option": { "en": "{value}", "hi": "{value}", "mr": "{value}" }
   }

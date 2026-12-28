@@ -304,7 +304,7 @@ function renderDraft() {
         ${info && info.explanation[aiLang].length ? `<h3>${escapeHtml(info.title[aiLang])}</h3>${info.explanation[aiLang].map(p => `<p>${escapeHtml(p)}</p>`).join('')}` : ''}
         ${examples.map((e, i) => questionHtml(e[aiLang], i + 1, {
             showAnswer: true,
-            under: `<p class="working">${e.working.map(w => `<span>${escapeHtml(w)}</span>`).join(' ')}</p>`,
+            under: `<p class="working">${e.working.map(w => `<span>${escapeHtml(w)}</span>`).join(' ')}</p>${reasonsHtml(e.reasons)}`,
             after: `<div class="pq-actions"><span class="level ${escapeHtml(e.difficulty)}">${escapeHtml(e.difficulty)}</span></div>`
         })).join('')}
         <button class="small" onclick="aiMoreExamples()">Show other examples</button>

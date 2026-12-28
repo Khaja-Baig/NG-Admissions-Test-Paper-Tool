@@ -48,7 +48,13 @@ A question type is JSON data. Our program picks the values, works out the answer
 - answer: one formula. For an answer with several parts, an object of formulas: { "kind": "profit ? 'Profit' : 'Loss'", "amount": "abs(sp - cp)" }.
 - steps: how a student works out the answer on paper, in order, as named formulas: { "oneYear": "principal * rate / 100", "allYears": "oneYear * time", "result": "principal + allYears" }. A step may use the names of earlier steps, but not "answer" or "ans". Start from the numbers in the question text. The last step must give the answer (its number). "answer" cannot use the names of steps. Every step must come out as a whole number above zero: add conditions that make sure of it. Use + - * / only, no functions.
 - decimals: true only when the request is about decimals or fractions. Otherwise every number in the question, the steps and the answer must be whole.
-- mistakes: 3 to 6 answers a student would get by a common error, written like "answer". They become the wrong options. One that repeats the answer or another option, is not above zero, or is a decimal when the answer is whole, is left out by itself, and numbers near the answer fill the gaps.
+- mistakes: 6 to 9 wrong answers, each { "why": "Adds the rate instead of a percentage", "is": "principal + rate" }. "is" is written like "answer". They become the wrong options, so each must be what a student really gets by one clear wrong idea about this question: swaps two numbers, forgets a step or a number, stops too early, uses the wrong total, takes the wrong operation, thinks the wrong way round. "why" says the wrong idea in 4 to 10 simple English words.
+  - Never a number that is only near the answer, such as "ans + 10".
+  - Some must be smaller than the answer and some larger, for every combination of values, or the right one could be guessed.
+  - They must be believable: about the size of the answer, not a hundred times it.
+  - One or two may be a small error in calculating instead: add "slip": true. noCarry(a, b) adds without carrying, noBorrow(a, b) takes the smaller digit from the larger in each column, keepBorrow(a, b) borrows but forgets that the ten is gone.
+  - round() is allowed here, when a division may not come out even.
+  One that repeats the answer or another option, is not above zero, or is a decimal when the answer is whole, is left out by itself, so give enough.
 - optionLimit: optional formula every wrong option must meet, for example "value < 100".
 - alsoCorrectWhen: optional formula that is true when a wrong option would in fact also be right.
 - contexts: 1 to 3 wordings, each { "text": { "en", "hi", "mr" } }. Different wordings must need the same formula.
@@ -57,7 +63,7 @@ A question type is JSON data. Our program picks the values, works out the answer
 
 # Formulas
 
-Numbers, 'text', names, a.b, + - * / % ^, == != < <= > >=, && || !, test ? a : b, and the functions abs, min, max, round, floor, ceil, isInt, and list(i, from, to, expression) for a sequence. Nothing else exists.
+Numbers, 'text', names, a.b, + - * / % ^, == != < <= > >=, && || !, test ? a : b, and the functions abs, min, max, round, floor, ceil, isInt, noCarry, noBorrow, keepBorrow, and list(i, from, to, expression) for a sequence. Nothing else exists.
 
 # Text
 
@@ -185,6 +191,7 @@ function checkDraft(type) {
     const problems = checkType(type, { samples: 60, maxMs: 6000 });
     if (!isObject(type.steps) || !Object.keys(type.steps).length) problems.push('"steps" is missing: write how the answer is worked out');
     if (problems.length) return problems;
+    const thin = [];
     try {
         for (const q of sampleQuestions(type, 60, 1)) {
             const english = render(type, q, 'en');
@@ -202,7 +209,9 @@ function checkDraft(type) {
                 }
                 if (problems.length) return problems.slice(0, 3);
             }
+            if (auditQuestion(type, q).reasons.filter(Boolean).length < 3) thin.push(english.text);
         }
+        if (thin.length > 6) problems.push(`"mistakes": in ${thin.length} of 60 questions fewer than three of them could be used, for example "${thin[0]}". Add real student mistakes with "why", some smaller and some larger than the answer`);
     } catch (err) {
         problems.push(err.message);
     }
@@ -369,6 +378,7 @@ function examplesOf(type, count = 4) {
     return sampleQuestions(type, count).map(q => ({
         difficulty: q.difficulty,
         working: auditQuestion(type, q).working,
+        reasons: auditQuestion(type, q).reasons,
         ...Object.fromEntries(LANGUAGES.map(lang => {
             const { text, options, correctLetter } = render(type, q, lang);
             return [lang, { question: text, displayOptions: options, correctLetter }];

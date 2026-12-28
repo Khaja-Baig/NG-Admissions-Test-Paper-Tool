@@ -92,7 +92,7 @@ const TYPES = {
     /** Makes and checks 300 questions, and returns the extremes. */
     stress(type) {
         const result = stressType(type);
-        return { ...result, extremes: result.extremes.map(x => ({ label: x.label, working: x.working, question: papers.present(type, x.question) })) };
+        return { ...result, extremes: result.extremes.map(x => ({ label: x.label, working: x.working, reasons: x.reasons, question: papers.present(type, x.question) })) };
     }
 };
 

@@ -236,8 +236,20 @@ function makeType({ logic, limits, shown, level, name }) {
             : `${def.label}. Find the next term.`,
         difficulties: { [level]: {} },
         variables, derive, conditions, answer, steps,
-        // The step before repeated, one step too many, and slips of 1, 2 or 10
-        mistakes: [`${last} + ${last} - t${shown - 2}`, `${last} + 1`, 'ans + 1', 'ans - 1', 'ans + 2', 'ans - 2', 'ans + 10', 'ans - 10'],
+        mistakes: [
+            { why: 'Repeats the last step, as if the same number is added', is: `${last} + ${last} - t${shown - 2}` },
+            { why: 'Goes back to the first step', is: `${last} + t1 - t0` },
+            { why: 'Goes back two steps', is: `${last} + t${shown - 2} - t${shown - 3}` },
+            { why: 'Adds the last two numbers', is: `${last} + t${shown - 2}` },
+            { why: 'Skips a number, and gives the one after it', is: def.term(shown + 1, shown, ops) },
+            { why: 'Adds the first number', is: `${last} + t0` },
+            { why: 'Multiplies one time too many', is: `ans + ${last}` },
+            { why: 'Multiplies one time too few', is: `ans - ${last}` },
+            { why: 'Finds a step that is 1 too large', is: 'ans + 1' },
+            { why: 'Finds a step that is 1 too small', is: 'ans - 1' },
+            { why: 'Calculates one ten too many', slip: true, is: 'ans + 10' },
+            { why: 'Calculates one ten too few', slip: true, is: 'ans - 10' }
+        ],
         contexts: [{
             text: {
                 en: text('What will be the next term in the pattern?'),

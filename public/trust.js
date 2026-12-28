@@ -68,7 +68,7 @@ function renderTest() {
         ${!done ? '<p class="hint">Solve it on paper first, then choose your answer.</p>' : `
             <p class="verdict ${agree ? 'good' : ''}">${agree ? '✓ You and the tool have the same answer.'
                 : `You chose ${test.answer}. The tool's answer is ${q.correctLetter}.`} This is how it solves it:</p>
-            ${checked ? workingHtml(checked.working) : ''}${agree ? '' : proofHtml()}`}
+            ${checked ? workingHtml(checked.working) + reasonsHtml(checked.reasons) : ''}${agree ? '' : proofHtml()}`}
         <div class="actions end">${!done ? '<button onclick="nextTest()">Skip</button>'
             : `${agree || test.proof ? '' : '<button id="proveBtn" onclick="proveAnswer()">I think the tool is wrong</button>'}
                 <button class="primary" onclick="nextTest()">Next</button>`}</div>`;
@@ -229,7 +229,7 @@ async function askNumbers() {
     document.getElementById('numbersPreview').innerHTML = `
         <p class="test-question">${escapeHtml(result.text)}</p>
         ${result.question ? optionsHtml(result.question, true) : `<p><b>Answer: ${escapeHtml(result.answer)}</b></p>`}
-        ${workingHtml(result.working)}
+        ${workingHtml(result.working)}${reasonsHtml(result.reasons)}
         ${result.problems.map(p => `<p class="problem">${escapeHtml(p)}</p>`).join('')}
         ${result.notes.map(n => `<p class="hint">${escapeHtml(n)}</p>`).join('')}`;
     return result;
@@ -265,7 +265,7 @@ async function stressType(id, button) {
                 ? `<b>${plural(r.problems.length, 'problem')} in ${r.made} questions:</b> ${escapeHtml(r.problems[0])}`
                 : `<b>✓ ${r.made} questions made and checked, no problem found</b>`}</div>
             <p class="hint">${r.different} of them are different from each other. These are the most extreme ones. If their numbers suit your students, the ones in between do too.</p>
-            ${r.extremes.map(x => `<h3>${escapeHtml(x.label)}</h3>${questionHtml(x.question, '', { showAnswer: true, under: workingHtml(x.working) })}`).join('')}`;
+            ${r.extremes.map(x => `<h3>${escapeHtml(x.label)}</h3>${questionHtml(x.question, '', { showAnswer: true, under: workingHtml(x.working) + reasonsHtml(x.reasons) })}`).join('')}`;
         document.getElementById('stressTry').onclick = () => { closeDialog('stressDialog'); tryNumbers(id); };
         document.getElementById('stressDialog').showModal();
     } catch (e) {

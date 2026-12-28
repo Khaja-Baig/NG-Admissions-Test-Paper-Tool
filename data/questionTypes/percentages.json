@@ -19,7 +19,16 @@
     "conditions": ["isInt(ans)"],
     "answer": "notFresh * 100 / total",
     "steps": { "bad": "total - fresh", "result": "bad * 100 / total" },
-    "mistakes": ["100 - ans", "notFresh", "round(notFresh * 100 / fresh)", "fresh"],
+    "mistakes": [
+      { "why": "Gives the percentage of the fresh ones", "is": "100 - ans" },
+      { "why": "Gives the number as a percentage", "is": "notFresh" },
+      { "why": "Divides by the other part instead of the total", "is": "round(notFresh * 100 / (fresh))" },
+      { "why": "Adds the part to the total before dividing", "is": "round(notFresh * 100 / (total + notFresh))" },
+      { "why": "Finds the percentage of the difference between the parts", "is": "round(abs(fresh - notFresh) * 100 / total)" },
+      { "why": "Rounds the total down before dividing", "slip": true, "is": "round(notFresh * 100 / (total < 100 ? floor(total / 10) * 10 : floor(total / 100) * 100))" },
+      { "why": "Rounds the total up before dividing", "slip": true, "is": "round(notFresh * 100 / (total < 100 ? ceil(total / 10) * 10 : ceil(total / 100) * 100))" },
+      { "why": "Takes the total to be 100", "is": "100 - (fresh)" }
+    ],
     "optionLimit": "value < 100",
     "contexts": [{ "text": { "en": "I bought {total} {item}, out of which {fresh} were fresh.\nWhat percentage of {item} are not fresh?", "hi": "मैंने {total} {item} खरीदे, जिनमें से {fresh} ताज़े थे।\nकितने प्रतिशत {item} ताज़े नहीं थे?", "mr": "मी {total} {item} विकत {item|=घेतले/घेतल्या/घेतली}, त्यांपैकी {fresh} {item|=ताजे होते/ताज्या होत्या/ताजी होती}.\nकिती टक्के {item} {item|=ताजे नव्हते/ताज्या नव्हत्या/ताजी नव्हती}?" } }],
     "option": { "en": "{value}%", "hi": "{value}%", "mr": "{value}%" }
@@ -46,7 +55,17 @@
     "conditions": ["isInt(ans)"],
     "answer": "finalSubset * 100 / finalTotal",
     "steps": { "part": "subset + added", "all": "total + added", "result": "part * 100 / all" },
-    "mistakes": ["round(finalSubset * 100 / total)", "round(subset * 100 / total)", "round(subset * 100 / finalTotal)", "100 - ans", "finalSubset"],
+    "mistakes": [
+      { "why": "Forgets that the total grows too", "is": "round(finalSubset * 100 / total)" },
+      { "why": "Forgets that the part grows too", "is": "round(subset * 100 / finalTotal)" },
+      { "why": "Gives the percentage before the change", "is": "round(subset * 100 / total)" },
+      { "why": "Gives the percentage of the others", "is": "100 - ans" },
+      { "why": "Uses only the new ones", "is": "round(added * 100 / finalTotal)" },
+      { "why": "Divides by the others instead of the total", "is": "round(finalSubset * 100 / (finalTotal - finalSubset))" },
+      { "why": "Adds the new number to the percentage before", "is": "round(subset * 100 / total) + added" },
+      { "why": "Gives the number as a percentage", "is": "finalSubset" },
+      { "why": "Adds the new ones to the total twice", "slip": true, "is": "round(finalSubset * 100 / (finalTotal + added))" }
+    ],
     "optionLimit": "value < 100",
     "contexts": [{ "text": { "en": "{name} bought {total} flowers, out of which {subset} are {flower}.\nIf {name.he} bought {added} more {flower}, then what is the percentage of {flower}?", "hi": "{name} ने {total} फूल खरीदे, जिनमें से {subset} फूल {flower} के हैं।\nअगर वह {flower} के {added} फूल और खरीद ले, तो {flower} के फूलों का प्रतिशत कितना होगा?", "mr": "{name}ने {total} फुले विकत घेतली, त्यांपैकी {subset} फुले {flower}ची आहेत.\nजर {name.female ? 'तिने' : 'त्याने'} {flower}ची आणखी {added} फुले विकत घेतली, तर {flower}च्या फुलांची टक्केवारी किती होईल?" } }],
     "option": { "en": "{value}%", "hi": "{value}%", "mr": "{value}%" }
@@ -72,7 +91,16 @@
     "conditions": ["isInt(ans)"],
     "answer": "(targetPercent * (redCount + blueCount) - 100 * blueCount) / (100 - targetPercent)",
     "steps": { "otherPercent": "100 - targetPercent", "all": "redCount * 100 / otherPercent", "needed": "all - redCount", "result": "needed - blueCount" },
-    "mistakes": ["ans + blueCount", "round(targetPercent * (redCount + blueCount) / 100) - blueCount", "round(targetPercent * redCount / 100)", "redCount - blueCount", "round(targetPercent * (redCount + blueCount) / 100)"],
+    "mistakes": [
+      { "why": "Gives how many there are at the end, not how many to buy", "is": "ans + blueCount" },
+      { "why": "Forgets that the total grows too", "is": "round(targetPercent * (redCount + blueCount) / 100) - blueCount" },
+      { "why": "Finds the percentage of the total before", "is": "round(targetPercent * (redCount + blueCount) / 100)" },
+      { "why": "Finds the percentage of the other colour", "is": "round(targetPercent * redCount / 100)" },
+      { "why": "Makes both colours equal", "is": "redCount - blueCount" },
+      { "why": "Subtracts the two percentages", "is": "targetPercent - round(blueCount * 100 / (redCount + blueCount))" },
+      { "why": "Forgets the ones that are there already", "is": "round(targetPercent * (redCount + blueCount) / (100 - targetPercent))" },
+      { "why": "Subtracts the number from the percentage", "slip": true, "is": "targetPercent - blueCount" }
+    ],
     "contexts": [{ "text": { "en": "{name} has {redCount} {colours.a} {item} and {blueCount} {colours.b} {item}.\nHow many {colours.b} {item} should {name.he} buy so that the percentage of {colours.b} {item} becomes {targetPercent}%?", "hi": "{name} के पास {redCount} {colours.a} {item} और {blueCount} {colours.b} {item} हैं।\nउसे कितने {colours.b} {item} और खरीदने चाहिए ताकि {colours.b} {item|o} का प्रतिशत {targetPercent}% हो जाए?", "mr": "{name}कडे {redCount} {colours.a|for item} {item} आणि {blueCount} {colours.b|for item} {item} आहेत.\n{colours.b|o} {item|o}ची टक्केवारी {targetPercent}% होण्यासाठी {name.female ? 'तिने' : 'त्याने'} आणखी किती {colours.b|for item} {item} विकत {item|=घ्यायला हवेत/घ्यायला हव्यात}?" } }],
     "option": { "en": "{value}", "hi": "{value}", "mr": "{value}" }
   },
@@ -94,7 +122,16 @@
     "conditions": ["isInt(ans)"],
     "answer": "subset * 100 / total",
     "steps": { "result": "subset * 100 / total" },
-    "mistakes": ["100 - ans", "subset", "total - subset", "round(subset * 100 / (total - subset))"],
+    "mistakes": [
+      { "why": "Gives the percentage of the others", "is": "100 - ans" },
+      { "why": "Gives the number as a percentage", "is": "subset" },
+      { "why": "Divides by the other part instead of the total", "is": "round(subset * 100 / (total - subset))" },
+      { "why": "Adds the part to the total before dividing", "is": "round(subset * 100 / (total + subset))" },
+      { "why": "Finds the percentage of the difference between the parts", "is": "round(abs(total - subset - subset) * 100 / total)" },
+      { "why": "Rounds the total down before dividing", "slip": true, "is": "round(subset * 100 / (total < 100 ? floor(total / 10) * 10 : floor(total / 100) * 100))" },
+      { "why": "Rounds the total up before dividing", "slip": true, "is": "round(subset * 100 / (total < 100 ? ceil(total / 10) * 10 : ceil(total / 100) * 100))" },
+      { "why": "Takes the total to be 100", "is": "100 - (total - subset)" }
+    ],
     "optionLimit": "value < 100",
     "contexts": [
       { "text": { "en": "In a class of {total} students, {subset} students are absent.\nWhat is the percentage of absent students?", "hi": "{total} विद्यार्थियों की एक कक्षा में {subset} विद्यार्थी अनुपस्थित हैं।\nअनुपस्थित विद्यार्थियों का प्रतिशत कितना है?", "mr": "{total} विद्यार्थ्यांच्या एका वर्गात {subset} विद्यार्थी गैरहजर आहेत.\nगैरहजर विद्यार्थ्यांची टक्केवारी किती आहे?" } },
@@ -124,7 +161,18 @@
     "conditions": ["isInt(ans)"],
     "answer": "price * percent / 100",
     "steps": { "result": "price * percent / 100" },
-    "mistakes": ["price - percent", "price + percent", "price - ans", "round(price / percent)", "round(price / 10)", "ans + percent"],
+    "mistakes": [
+      { "why": "Gives the price after it, not the amount", "is": "price - ans" },
+      { "why": "Takes the percentage as rupees", "is": "price - percent" },
+      { "why": "Works out 10% and counts the rest as rupees", "is": "round(price / 10) + percent - 10" },
+      { "why": "Rounds the percentage up to a ten", "is": "price * ceil(percent / 10) / 10" },
+      { "why": "Rounds the percentage down to a ten", "is": "price * floor(percent / 10) / 10" },
+      { "why": "A slip in the times table, one too many", "slip": true, "is": "price * (percent + 1) / 100" },
+      { "why": "A slip in the times table, one too few", "slip": true, "is": "price * (percent - 1) / 100" },
+      { "why": "Divides by the percentage", "is": "round(price / percent)" },
+      { "why": "Divides by 10 instead of 100", "is": "price * percent / 10" },
+      { "why": "Divides by 1000 instead of 100", "is": "price * percent / 1000" }
+    ],
     "contexts": [
       { "text": { "en": "The price of a {item} is ₹{price}. The shopkeeper gives a discount of {percent}%.\nWhat is the amount of the discount?", "hi": "एक {item|o} की कीमत ₹{price} है। दुकानदार {percent}% की छूट देता है।\nछूट की राशि कितनी है?", "mr": "एका {item|of} किंमत ₹{price} आहे. दुकानदार {percent}% सवलत देतो.\nसवलतीची रक्कम किती आहे?" } },
       { "text": { "en": "The price of a {item} is ₹{price}. The shopkeeper charges a tax of {percent}%.\nWhat is the amount of the tax?", "hi": "एक {item|o} की कीमत ₹{price} है। दुकानदार {percent}% टैक्स लेता है।\nटैक्स की राशि कितनी है?", "mr": "एका {item|of} किंमत ₹{price} आहे. दुकानदार {percent}% कर आकारतो.\nकराची रक्कम किती आहे?" } },
@@ -150,7 +198,16 @@
     "conditions": ["isInt(ans)", "totalMarks < 100"],
     "answer": "marksObtained * 100 / totalMarks",
     "steps": { "result": "marksObtained * 100 / totalMarks" },
-    "mistakes": ["marksObtained", "100 - ans", "ans + 5", "ans - 5", "100 - totalMarks + marksObtained", "ans - 10"],
+    "mistakes": [
+      { "why": "Gives the percentage of the lost marks", "is": "100 - ans" },
+      { "why": "Gives the marks as a percentage", "is": "marksObtained" },
+      { "why": "Divides by the other part instead of the total", "is": "round(marksObtained * 100 / (totalMarks - marksObtained))" },
+      { "why": "Adds the part to the total before dividing", "is": "round(marksObtained * 100 / (totalMarks + marksObtained))" },
+      { "why": "Finds the percentage of the difference between the parts", "is": "round(abs(totalMarks - marksObtained - marksObtained) * 100 / totalMarks)" },
+      { "why": "Rounds the total down before dividing", "slip": true, "is": "round(marksObtained * 100 / (totalMarks < 100 ? floor(totalMarks / 10) * 10 : floor(totalMarks / 100) * 100))" },
+      { "why": "Rounds the total up before dividing", "slip": true, "is": "round(marksObtained * 100 / (totalMarks < 100 ? ceil(totalMarks / 10) * 10 : ceil(totalMarks / 100) * 100))" },
+      { "why": "Takes the total to be 100", "is": "100 - (totalMarks - marksObtained)" }
+    ],
     "optionLimit": "value < 100",
     "contexts": [
       { "text": { "en": "In a test, {name} got {marksObtained} marks out of {totalMarks}.\nWhat is {name.his} percentage?", "hi": "एक टेस्ट में {name} को {totalMarks} में से {marksObtained} अंक मिले।\nउसे कितने प्रतिशत अंक मिले?", "mr": "एका चाचणीत {name}ला {totalMarks} पैकी {marksObtained} गुण मिळाले.\n{name.female ? 'तिला' : 'त्याला'} किती टक्के गुण मिळाले?" } },
@@ -183,7 +240,19 @@
     "conditions": ["isInt(change)"],
     "answer": "isIncrease ? population + change : population - change",
     "steps": { "difference": "population * rate / 100", "result": "isIncrease ? population + difference : population - difference" },
-    "mistakes": ["isIncrease ? population - change : population + change", "isIncrease ? population + rate : population - rate", "isIncrease ? population - rate : population + rate", "change", "ans + 10", "ans - 10"],
+    "mistakes": [
+      { "why": "Changes it the wrong way", "is": "population - (isIncrease ? 1 : -1) * change" },
+      { "why": "Takes the percentage as a number of people", "is": "population + (isIncrease ? 1 : -1) * rate" },
+      { "why": "Gives only the change", "is": "change" },
+      { "why": "Divides by the percentage", "is": "population + (isIncrease ? 1 : -1) * round(population / rate)" },
+      { "why": "Rounds the percentage up to a ten", "is": "population + (isIncrease ? 1 : -1) * population * ceil(rate / 10) / 10" },
+      { "why": "Rounds the percentage down to a ten", "is": "rate < 10 ? 0 : population + (isIncrease ? 1 : -1) * population * floor(rate / 10) / 10" },
+      { "why": "Divides by 1000 instead of 100", "is": "population + (isIncrease ? 1 : -1) * change / 10" },
+      { "why": "Divides by 10 instead of 100", "is": "population + (isIncrease ? 1 : -1) * change * 10" },
+      { "why": "Adds or subtracts column by column, without carrying or borrowing", "is": "isIncrease ? noCarry(population, change) : noBorrow(population, change)" },
+      { "why": "A slip in the times table, one too many", "slip": true, "is": "population + (isIncrease ? 1 : -1) * population * (rate + 1) / 100" },
+      { "why": "A slip in the times table, one too few", "slip": true, "is": "population + (isIncrease ? 1 : -1) * population * (rate - 1) / 100" }
+    ],
     "contexts": [
       { "text": { "en": "The population of a village is {population}.\nIn one year, it {direction} by {rate}%.\nWhat will be the new population?", "hi": "एक गाँव की जनसंख्या {population} है।\nएक साल में इसमें {rate}% की {direction} हुई।\nनई जनसंख्या कितनी है?", "mr": "एका गावाची लोकसंख्या {population} आहे.\nएका वर्षात ती {rate}% ने {direction}.\nनवीन लोकसंख्या किती आहे?" } },
       { "text": { "en": "The population of a town is {population}.\nIn one year, it {direction} by {rate}%.\nWhat will be the new population?", "hi": "एक शहर की जनसंख्या {population} है।\nएक साल में इसमें {rate}% की {direction} हुई।\nनई जनसंख्या कितनी है?", "mr": "एका शहराची लोकसंख्या {population} आहे.\nएका वर्षात ती {rate}% ने {direction}.\nनवीन लोकसंख्या किती आहे?" } },

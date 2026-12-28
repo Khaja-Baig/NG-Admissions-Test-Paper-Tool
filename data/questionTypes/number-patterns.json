@@ -17,7 +17,16 @@
     },
     "answer": "start + length * difference",
     "steps": { "gap": "lastTerm - termBefore", "next": "lastTerm + gap" },
-    "mistakes": ["ans + difference", "ans + 1", "ans - 1", "ans + 3", "ans - 2", "ans + 5"],
+    "mistakes": [
+      { "why": "Finds a difference that is 1 too large", "is": "ans + 1" },
+      { "why": "Finds a difference that is 1 too small", "is": "ans - 1" },
+      { "why": "Adds how many numbers there are", "is": "lastTerm + length" },
+      { "why": "Skips a number, and gives the one after it", "is": "ans + difference" },
+      { "why": "Adds without carrying", "is": "noCarry(lastTerm, difference) > lastTerm ? noCarry(lastTerm, difference) : 0" },
+      { "why": "Adds the first number instead of the difference", "is": "lastTerm + start" },
+      { "why": "Carries a ten that is not there", "slip": true, "is": "lastTerm % 10 + difference % 10 < 10 ? ans + 10 : 0" },
+      { "why": "Adds the last two numbers", "is": "lastTerm + termBefore" }
+    ],
     "contexts": [{ "text": { "en": "What will be the next term in the pattern?\n{sequence}, ___", "hi": "इस पैटर्न में अगली संख्या क्या होगी?\n{sequence}, ___", "mr": "या पॅटर्नमध्ये पुढची संख्या कोणती असेल?\n{sequence}, ___" } }],
     "option": { "en": "{value}", "hi": "{value}", "mr": "{value}" }
   },
@@ -46,7 +55,17 @@
     "avoid": ["growth == 2 && 4 * start == (firstDifference - 1) ^ 2"],
     "answer": "start + length * firstDifference + growth * length * (length - 1) / 2",
     "steps": { "lastGap": "lastTerm - termBefore", "nextGap": "lastGap + growth", "next": "lastTerm + nextGap" },
-    "mistakes": ["ans - growth", "ans + growth", "ans - growth + 1", "ans - 1", "ans - lastDifference + firstDifference", "ans + 1", "ans + 4"],
+    "mistakes": [
+      { "why": "Adds the last difference again", "is": "ans - growth" },
+      { "why": "Lets the difference grow twice", "slip": true, "is": "ans + growth" },
+      { "why": "Goes back to the first difference", "is": "lastTerm + firstDifference" },
+      { "why": "Thinks the difference always grows by 1", "is": "lastTerm + lastDifference + 1" },
+      { "why": "Adds the first difference to the last one", "is": "lastTerm + lastDifference + firstDifference" },
+      { "why": "Adds without carrying", "is": "noCarry(lastTerm, lastDifference + growth) > lastTerm ? noCarry(lastTerm, lastDifference + growth) : 0" },
+      { "why": "Counts the difference one too large", "slip": true, "is": "ans + 1" },
+      { "why": "Counts the difference one too small", "slip": true, "is": "ans - 1" },
+      { "why": "Adds the last two numbers", "is": "lastTerm + termBefore" }
+    ],
     "contexts": [{ "text": { "en": "What will be the next term in the pattern?\n{sequence}, ___", "hi": "इस पैटर्न में अगली संख्या क्या होगी?\n{sequence}, ___", "mr": "या पॅटर्नमध्ये पुढची संख्या कोणती असेल?\n{sequence}, ___" } }],
     "option": { "en": "{value}", "hi": "{value}", "mr": "{value}" }
   },
@@ -67,7 +86,15 @@
     },
     "answer": "next ^ 2",
     "steps": { "result": "next * next" },
-    "mistakes": ["(next + 1) ^ 2", "ans - 2", "ans - 1", "ans - 9", "ans + 5", "ans + 10", "ans + 2"],
+    "mistakes": [
+      { "why": "Skips a number, and gives the next square", "is": "(next + 1) ^ 2" },
+      { "why": "Adds the last difference again", "is": "ans - 2" },
+      { "why": "Makes the difference grow by 1 instead of 2", "is": "ans - 1" },
+      { "why": "Thinks that the difference doubles", "is": "(next - 1) ^ 2 + 2 * (2 * next - 3)" },
+      { "why": "Multiplies by the number after it", "is": "next * (next + 1)" },
+      { "why": "Multiplies by the number before it", "is": "next * (next - 1)" },
+      { "why": "Adds without carrying", "is": "noCarry((next - 1) ^ 2, 2 * next - 1) > (next - 1) ^ 2 ? noCarry((next - 1) ^ 2, 2 * next - 1) : 0" }
+    ],
     "contexts": [{ "text": { "en": "What will be the next term in the pattern?\n{sequence}, ___", "hi": "इस पैटर्न में अगली संख्या क्या होगी?\n{sequence}, ___", "mr": "या पॅटर्नमध्ये पुढची संख्या कोणती असेल?\n{sequence}, ___" } }],
     "option": { "en": "{value}", "hi": "{value}", "mr": "{value}" }
   },
@@ -86,7 +113,15 @@
     "conditions": ["x1 != x2"],
     "answer": "x2 * 9",
     "steps": { "times": "secondTerm / x2", "result": "secondTerm * times" },
-    "mistakes": ["x2 * 6", "x1 * 8", "x1 * 4 + x2", "x2 * 12", "x2 * 9 + x2", "x1 * 12"],
+    "mistakes": [
+      { "why": "Doubles, as in the other pattern", "is": "x2 * 6" },
+      { "why": "Goes on with the other pattern", "is": "x1 * 8" },
+      { "why": "Adds the same difference again", "is": "x2 * 5" },
+      { "why": "Multiplies the last number by 3", "is": "x1 * 12" },
+      { "why": "Adds the last two numbers", "is": "x1 * 4 + x2 * 3" },
+      { "why": "A slip in the times table, one too many", "slip": true, "is": "x2 * 10" },
+      { "why": "A slip in the times table, one too few", "slip": true, "is": "x2 * 8" }
+    ],
     "contexts": [{ "text": { "en": "What will be the next term in the pattern?\n{sequence}, ___", "hi": "इस पैटर्न में अगली संख्या क्या होगी?\n{sequence}, ___", "mr": "या पॅटर्नमध्ये पुढची संख्या कोणती असेल?\n{sequence}, ___" } }],
     "option": { "en": "{value}", "hi": "{value}", "mr": "{value}" }
   }

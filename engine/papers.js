@@ -211,20 +211,20 @@ function mixSets(sets, mixes = []) {
  * Checks a whole paper: every question by itself, and repeats inside a set and between
  * sets. A mix repeats questions on purpose, so it is only checked for repeats in itself.
  * @param {{ name?: string, questions: object[], mix?: boolean }[]} sets
- * @returns one list per set: [{ problems: [], working: [] }] per question
+ * @returns one list per set: [{ problems: [], working: [], reasons: [] }] per question
  */
 function auditPaper(sets) {
     const seen = new Map(); // signature -> where it was first
     return sets.map(({ name, questions, mix }, s) => {
         const here = new Map();
         return questions.map(({ source }, i) => {
-            const { problems, working } = auditQuestion(getType(source.typeId), source);
+            const { problems, working, reasons } = auditQuestion(getType(source.typeId), source);
             const key = signature(source);
             if (here.has(key)) problems.push(`The same question as Q${here.get(key) + 1} in this set`);
             else if (!mix && seen.has(key)) problems.push(`The same question as ${seen.get(key)}`);
             here.set(key, i);
             if (!mix && !seen.has(key)) seen.set(key, `Q${i + 1} in Set ${/^[A-Z]$/.test(name) ? name : setName(s)}`);
-            return { problems, working };
+            return { problems, working, reasons };
         });
     });
 }

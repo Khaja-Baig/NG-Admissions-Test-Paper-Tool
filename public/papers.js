@@ -357,9 +357,10 @@ function renderPaper() {
         const problem = checked && checked.problems.length ? `<p class="problem">${escapeHtml(checked.problems[0])}</p>` : '';
         const working = showAnswer && checked && checked.working.length
             ? `<p class="working">${checked.working.map(w => `<span>${escapeHtml(w)}</span>`).join(' ')}</p>` : '';
+        const reasons = showAnswer && checked ? reasonsHtml(checked.reasons) : '';
         return heading + questionHtml(q, i + 1, {
             showAnswer,
-            under: working + problem,
+            under: working + reasons + problem,
             after: `<div class="pq-actions">
                 <span class="level ${escapeHtml(q.difficulty)}">${q.from ? `from ${escapeHtml(q.from)} · ` : ''}${escapeHtml(q.difficulty)}</span>
                 <button class="quiet" onclick="editNumbers(${i})" title="Random or your own numbers, only in Set ${set.name}">Change numbers</button>

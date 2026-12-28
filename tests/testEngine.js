@@ -104,6 +104,23 @@ test('four different options, all positive, one correct', () => {
         for (const o of q.options) for (const v of Object.values(o)) assert(typeof v !== 'number' || v > 0, type.id);
     }, 150);
 });
+test('the wrong options are real mistakes, with at most one small slip', () => {
+    const bad = {};
+    for (const type of listTypes()) {
+        assert(type.mistakes.every(m => m.why && m.is && !/^ans(\.value)? [+-] \d+$/.test(m.slip || type.concept === 'number patterns' ? '' : m.is)), type.id);
+        const slips = new Set(type.mistakes.filter(m => m.slip).map(m => m.why));
+        eachQuestion(type, q => {
+            const wrong = auditQuestion(type, q).reasons.filter((_, i) => i !== q.correct);
+            if (wrong.filter(Boolean).length < 3 || wrong.filter(r => slips.has(r)).length > 1) bad[type.id] = (bad[type.id] || 0) + 1;
+        }, 150);
+    }
+    // 450 questions of each type: a few may have numbers that leave too few mistakes
+    assert.deepStrictEqual(Object.entries(bad).filter(([, n]) => n > 9), []);
+});
+test('errors of adding and subtracting on paper', () => {
+    const of = src => evaluate(src, {});
+    assert.deepStrictEqual(['noCarry(47, 38)', 'noCarry(9, 2)', 'noBorrow(52, 38)', 'keepBorrow(52, 38)', 'keepBorrow(58, 32)'].map(of), [75, 11, 26, 24, 26]);
+});
 test('no wrong pair of counts is also correct', () => {
     for (const id of ['le_cashier_notes', 'le_notebook_pen_combo']) eachQuestion(getType(id), q => {
         const { scope } = solve(getType(id), q.values);

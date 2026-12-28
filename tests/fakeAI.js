@@ -15,7 +15,16 @@ const sharing = {
         conditions: ['ans != children'],
         answer: 'total / children',
         steps: { result: 'total / children' },
-        mistakes: ['total - children', 'children', 'ans + 1', 'ans - 1'],
+        mistakes: [
+            { why: 'Subtracts instead of dividing', is: 'total - children' },
+            { why: 'Gives the number of children', is: 'children' },
+            { why: 'Forgets one child', is: 'round(total / (children - 1))' },
+            { why: 'Counts one child too many', is: 'round(total / (children + 1))' },
+            { why: 'Shares only half of them', is: 'round(ans / 2)' },
+            { why: 'Gives each child double', is: 'ans * 2' },
+            { why: 'A small slip while dividing', slip: true, is: 'ans + 1' },
+            { why: 'A small slip while dividing', slip: true, is: 'ans - 1' }
+        ],
         contexts: [{ text: {
             en: '{total} laddoos are shared equally between {children} children.\nHow many laddoos does each child get?',
             hi: '{total} लड्डू {children} बच्चों में बराबर बाँटे जाते हैं।\nहर बच्चे को कितने लड्डू मिलते हैं?',

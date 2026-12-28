@@ -5,12 +5,32 @@
 //
 // Supports: numbers, 'text', true/false, names, a.b, + - * / % ^,
 //           == != < <= > >=, && || !, cond ? a : b, and the functions below.
+// noCarry(47, 38) is 75: adds without carrying. noBorrow(52, 38) is 26: takes the smaller digit
+// from the larger one. keepBorrow(52, 38) is 24: borrows, but forgets that the ten is gone.
 // list(i, from, to, expr) builds a sequence, e.g. list(i, 0, 3, start + i*2).
+
+// Adding and subtracting on paper, with the errors that students make most often
+const columns = (a, b, digit) => {
+    let out = 0;
+    for (let place = 1; place <= Math.max(a, b); place *= 10) {
+        const digits = digit(Math.floor(a / place) % 10, Math.floor(b / place) % 10);
+        out += place * (place * 10 > Math.max(a, b) ? digits : digits % 10); // the first column is written in full
+    }
+    return out;
+};
+const noCarry = (a, b) => columns(a, b, (x, y) => x + y);
+const noBorrow = (a, b) => columns(a, b, (x, y) => Math.abs(x - y));
+const keepBorrow = (a, b) => {
+    const [big, small] = [Math.max(a, b), Math.min(a, b)];
+    for (let place = 10; place <= big; place *= 10) if (big % place < small % place) return big - small + place;
+    return big - small;
+};
 
 const FUNCTIONS = {
     abs: Math.abs, min: Math.min, max: Math.max,
     round: Math.round, floor: Math.floor, ceil: Math.ceil,
-    isInt: Number.isInteger
+    isInt: Number.isInteger,
+    noCarry, noBorrow, keepBorrow
 };
 const MAX_LIST = 100;
 

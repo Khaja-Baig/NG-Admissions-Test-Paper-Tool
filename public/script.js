@@ -207,6 +207,11 @@ function questionHtml(q, number, { showAnswer, under = '', after = '' }) {
         </div>`;
 }
 
+/** The mistake behind each wrong option, for the person who checks the paper. */
+const reasonsHtml = (reasons = []) => (reasons.some(Boolean)
+    ? `<details class="reasons"><summary>Why these wrong options?</summary><ul>${reasons.map((r, i) =>
+        (r ? `<li><b>${'ABCD'[i]}</b> ${escapeHtml(r)}</li>` : '')).join('')}</ul></details>` : '');
+
 // ---- Requests ----
 
 const postJson = (path, body) => askServer(path, {

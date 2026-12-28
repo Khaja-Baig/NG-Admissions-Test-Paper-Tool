@@ -227,6 +227,10 @@ input.title-input:hover { border-color: var(--line); }
 .problem { margin-top: 0.4rem; color: #7a4b00; font-weight: 500; }
 .problem::before { content: "⚠ "; }
 .working { display: flex; flex-wrap: wrap; gap: 0.3rem 0.5rem; margin-top: 0.5rem; font-size: 0.88rem; color: var(--muted); }
+.reasons { margin: 0.4rem 0 0; padding: 0; border: 0; font-size: 0.88rem; color: var(--muted); }
+.reasons summary { padding: 0; cursor: pointer; }
+.reasons ul { list-style: none; margin: 0.3rem 0 0; padding: 0; }
+.reasons b { display: inline-block; width: 1.2rem; }
 .working span { padding: 0 0.55rem; border-radius: 6px; background: var(--soft); white-space: nowrap; }
 
 /* ---- Test it yourself, own numbers, side by side ---- */

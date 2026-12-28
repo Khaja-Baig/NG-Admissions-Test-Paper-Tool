@@ -14,10 +14,11 @@
 const WORDS = require('../data/words.json');
 const { evaluate, explain } = require('./expression');
 const { otherNexts } = require('./patterns');
-const { buildOptions, toFields, keyOf } = require('./options');
+const { buildOptions, reasonsOf, toFields, keyOf } = require('./options');
 const pools = require('../data/pools.json');
 
 const MAX_ATTEMPTS = 5000;
+const GOOD_ATTEMPTS = 60;
 const LETTERS = 'ABCD';
 
 // ── Random numbers (a seed makes the result repeatable) ─────────────────────
@@ -131,6 +132,8 @@ function signatureOf(type, question) {
 function build(type, { difficulty, context, rng, previous, avoid, relax }) {
     const variables = variablesFor(type, difficulty);
     const before = previous && signatureOf(type, previous);
+    const targetRank = rng.int(0, 3);
+    let solvable = 0;
     for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
         const values = pickValues(variables, rng, previous && previous.values, relax);
         const solved = values && solve(type, values);
@@ -143,9 +146,10 @@ function build(type, { difficulty, context, rng, previous, avoid, relax }) {
         if (previous && attempt < MAX_ATTEMPTS / 2
             && keyOf(solved.answer) === keyOf(previous.options[previous.correct])) continue;
 
-        const built = buildOptions(type, solved.scope, solved.answer, rng);
-        if (!built) continue;
-        return { ...question, ...built };
+        const built = buildOptions(type, solved.scope, solved.answer, rng, targetRank);
+        // First look for numbers where three real mistakes fit and nothing gives the answer away
+        if (!built || (!built.good && solvable++ < GOOD_ATTEMPTS)) continue;
+        return { ...question, options: built.options, correct: built.correct };
     }
     throw new Error(`"${type.id}" could not make a new ${difficulty} question: its limits are too tight`);
 }
@@ -252,7 +256,7 @@ function render(type, question, lang = 'en') {
 /**
  * Checks a finished question from its values alone, without trusting how it was made.
  * The steps are a second way to the answer, apart from the answer formula.
- * @returns {{ problems: string[], working: string[] }}
+ * @returns {{ problems: string[], working: string[], reasons: (string|null)[] }}  reasons: the mistake behind each option
  */
 function auditQuestion(type, question) {
     const problems = [];
@@ -277,7 +281,7 @@ function auditQuestion(type, question) {
         && otherNexts(scope.sequence, result).some(n => question.options.some(o => o.value === n))) {
         problems.push('Another logic also fits this pattern, and its answer is one of the options');
     }
-    return { problems, working };
+    return { problems, working, reasons: reasonsOf(type, scope, answer, question.options) };
 }
 
 // ── Check a question type before it is used ─────────────────────────────────
@@ -400,10 +404,11 @@ function tryValues(type, { difficulty, context, values, chosen } = {}) {
     const built = solved && buildOptions(type, solved.scope, solved.answer, createRng());
     if (solved && !built) problems.push('Not for a paper: there are no good wrong options for these numbers');
     const question = built ? { typeId: type.id, difficulty, context: start.context, values: now, ...built } : null;
-    if (question) problems.push(...auditQuestion(type, question).problems);
+    const audit = question && auditQuestion(type, question);
+    if (audit) problems.push(...audit.problems);
     const shown = Object.fromEntries(Object.entries(answer).map(([k, v]) => [k, typeof v === 'number' ? Number(tidy(v)) : v]));
     return {
-        fields, values: now, context: start.context, question, working, problems, notes,
+        fields, values: now, context: start.context, question, working, problems, notes, reasons: audit ? audit.reasons : [],
         text: fill(type, type.contexts[start.context].text.en, scope, 'en'),
         answer: fill(type, (type.contexts[start.context].option || type.option).en, { ...scope, ...shown }, 'en')
     };
@@ -415,22 +420,22 @@ function stressType(type, count = 300) {
     const problems = [];
     const different = new Set();
     const best = {};
-    const keep = (label, score, q, working) => {
-        if (!best[label] || score > best[label].score) best[label] = { label, score, question: q, working };
+    const keep = (label, score, q, { working, reasons }) => {
+        if (!best[label] || score > best[label].score) best[label] = { label, score, question: q, working, reasons };
     };
     for (let i = 0; i < count; i++) {
         const q = generate(type, { difficulty: levels[i % levels.length] });
-        const { problems: found, working } = auditQuestion(type, q);
-        problems.push(...found);
-        if (!i) keep('A usual question', 0, q, working);
+        const audit = auditQuestion(type, q);
+        problems.push(...audit.problems);
+        if (!i) keep('A usual question', 0, q, audit);
         different.add(signatureOf(type, q));
         const answer = Object.values(q.options[q.correct]).filter(v => typeof v === 'number');
-        const numbers = `${render(type, q).text} ${working}`.match(/\d+/g).map(Number);
+        const numbers = `${render(type, q).text} ${audit.working}`.match(/\d+/g).map(Number);
         if (answer.length) {
-            keep('Smallest answer', -answer[0], q, working);
-            keep('Largest answer', answer[0], q, working);
+            keep('Smallest answer', -answer[0], q, audit);
+            keep('Largest answer', answer[0], q, audit);
         }
-        keep('Largest number while solving', Math.max(...numbers), q, working);
+        keep('Largest number while solving', Math.max(...numbers), q, audit);
     }
     // One question may be the extreme in two ways
     const extremes = Object.values(best).filter((x, i, all) => all.findIndex(y => y.question === x.question) === i);
