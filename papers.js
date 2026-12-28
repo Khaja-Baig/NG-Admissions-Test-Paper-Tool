@@ -44,7 +44,7 @@ async function loadPapers() {
         activePaperId = papers.length ? papers[0].id : null;
     } catch (e) {
         console.error('Could not read saved papers:', e);
-        showPaperMessage('This browser is not letting the tool save papers. Download your PDFs before you close the page.');
+        showPaperMessage('This browser is not letting the tool save papers. Print your papers before you close the page.');
     }
     renderPapers();
 }
@@ -54,7 +54,7 @@ async function savePaper(paper) {
         await withPaperStore('readwrite', store => store.put(paper));
     } catch (e) {
         console.error('Could not save the paper:', e);
-        showPaperMessage('This paper could not be saved in the browser. Download its PDFs before you close the page.');
+        showPaperMessage('This paper could not be saved in the browser. Print it before you close the page.');
     }
 }
 
@@ -309,19 +309,8 @@ function renderActivePaper() {
     }).join('') || `<div class="no-paper-placeholder"><p>This paper is empty. In "Generate Questions", select the questions you want and press "Add to Paper".</p></div>`;
 
     document.getElementById('paperDownloadBar').style.display = set.questions.length ? '' : 'none';
-}
-
-/** The set on screen, in the form the PDF functions use. */
-function activeSheet() {
-    const paper = activePaper();
-    if (!paper) return null;
-    const set = paper.sets[activeSetIndex];
-    return {
-        school: paper.school,
-        setName: set.name,
-        fileName: `${paper.name} - Set ${set.name}`.replace(/[\\/:*?"<>|]/g, '-'),
-        questions: set.questions
-    };
+    document.getElementById('printSetBtn').textContent = `Print Set ${set.name}`;
+    document.getElementById('printAllBtn').hidden = paper.sets.length < 2;
 }
 
 /** The "Add to Paper" bar in the Generate tab. */

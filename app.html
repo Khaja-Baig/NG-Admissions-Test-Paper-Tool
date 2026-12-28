@@ -21,7 +21,7 @@
         <!-- PDF Settings (collapsible) -->
         <div class="pdf-settings-panel">
             <button class="pdf-settings-toggle" onclick="togglePdfSettings()">
-                ⚙️ PDF Settings
+                ⚙️ Print Settings
                 <span id="pdfSettingsArrow">▸</span>
             </button>
             <div class="pdf-settings-body" id="pdfSettingsBody" style="display:none;">
@@ -37,7 +37,7 @@
                             oninput="savePdfSettings()">
                     </div>
                 </div>
-                <p class="pdf-settings-hint">These appear as headers on all downloaded PDFs. Saved automatically.</p>
+                <p class="pdf-settings-hint">These appear at the top of every printed paper. Saved automatically.</p>
             </div>
         </div>
 
@@ -81,7 +81,7 @@
 
                 <div class="button-group">
                     <button onclick="generateQuestions()">Generate Questions</button>
-                    <button class="secondary" onclick="downloadPDF()" id="downloadBtn" disabled>Download as PDF</button>
+                    <button class="secondary" onclick="printGenerated()" id="downloadBtn" disabled>Print or Save PDF</button>
                 </div>
             </div>
 
@@ -165,8 +165,9 @@
                     <div class="plan-chips" id="paperProgressGrid"></div>
                     <div id="paperQuestionsContainer"></div>
                     <div class="paper-download-bar" id="paperDownloadBar">
-                        <button onclick="downloadQuestionPaperPDF()">Download Question Paper PDF</button>
-                        <button class="secondary" onclick="downloadAnswerKeyPDF()">Download Answer Key</button>
+                        <button id="printAllBtn" onclick="printPaper(true)">Print All Sets</button>
+                        <button id="printSetBtn" class="secondary" onclick="printPaper(false)">Print Set A</button>
+                        <button class="secondary" onclick="printAnswerKey()">Print Answer Key</button>
                     </div>
                 </div>
             </div>
@@ -332,6 +333,18 @@
         </div>
     </div>
 
+    <!-- Print view: pages exactly as they will print -->
+    <dialog class="print-view" id="printView" aria-labelledby="printTitle">
+        <div class="print-bar">
+            <strong id="printTitle"></strong>
+            <label id="twoSidedField"><input type="checkbox" id="printTwoSided" checked onchange="refreshPrintView()">
+                Printing on both sides (adds a blank page where needed)</label>
+            <button onclick="printPages()">Print or Save as PDF</button>
+            <button class="secondary" onclick="document.getElementById('printView').close()">Close</button>
+        </div>
+        <iframe id="printFrame" title="Pages"></iframe>
+    </dialog>
+
     <!-- Toast notification -->
     <div class="admin-toast" id="adminToast"></div>
 
@@ -339,10 +352,10 @@
     <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
 
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <script src="script.js"></script>
     <script src="papers.js"></script>
     <script src="blueprint.js"></script>
+    <script src="print.js"></script>
 </body>
 
 </html>
