@@ -4,7 +4,11 @@
     "concept": "work and time",
     "name": "Work & Time — Find Time",
     "description": "Same work with a different number of taps. Find the time.",
-    "difficulties": { "easy": {} },
+    "difficulties": {
+      "easy": {},
+      "medium": { "taps1": {"int": [6, 16]}, "minutes1": {"int": [12, 40]}, "taps2": {"int": [4, 20]} },
+      "hard": { "taps1": {"int": [12, 30]}, "minutes1": {"int": [16, 60]}, "taps2": {"int": [9, 40]} }
+    },
     "variables": {
       "glasses": { "int": [10, 200], "step": 10 },
       "taps1": { "int": [2, 10] },
@@ -23,7 +27,11 @@
     "concept": "work and time",
     "name": "Work & Time — Find Taps",
     "description": "Different work in a different time. Find the number of taps.",
-    "difficulties": { "medium": {} },
+    "difficulties": {
+      "medium": {},
+      "easy": { "glasses1": {"int": [10, 60], "step": 10}, "taps1": {"int": [2, 5]}, "minutes1": {"int": [4, 20]}, "glasses2": {"int": [10, 120], "step": 10}, "minutes2": {"int": [4, 20]} },
+      "hard": { "glasses1": {"int": [60, 240], "step": 5}, "taps1": {"int": [5, 12]}, "minutes1": {"int": [10, 45]}, "glasses2": {"int": [60, 480], "step": 5}, "minutes2": {"int": [8, 45]} }
+    },
     "variables": {
       "glasses1": { "int": [10, 100], "step": 5 },
       "taps1": { "int": [2, 6] },
@@ -44,7 +52,11 @@
     "concept": "work and time",
     "name": "Work & Time — Different Glasses & Taps",
     "description": "Different work with a different number of taps. Find the time.",
-    "difficulties": { "hard": {} },
+    "difficulties": {
+      "hard": {},
+      "easy": { "glasses1": {"int": [10, 50], "step": 10}, "taps1": {"int": [2, 5]}, "minutes1": {"int": [4, 12]}, "glasses2": {"int": [10, 100], "step": 10}, "taps2": {"int": [2, 6]} },
+      "medium": { "glasses1": {"int": [10, 80], "step": 10}, "taps1": {"int": [2, 6]}, "minutes1": {"int": [5, 15]}, "glasses2": {"int": [10, 150], "step": 10}, "taps2": {"int": [2, 9]} }
+    },
     "variables": {
       "glasses1": { "int": [10, 120], "step": 5 },
       "taps1": { "int": [2, 8] },

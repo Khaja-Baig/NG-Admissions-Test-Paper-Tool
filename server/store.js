@@ -11,7 +11,7 @@
 const { db } = require('./firebase');
 const logger = require('./logger');
 const registry = require('../engine/registry');
-const { checkDraft } = require('../engine/author');
+const { seriousProblems, withLevels } = require('../engine/author');
 const startSchools = require('../data/schools.json');
 const startConcepts = require('../data/concepts.json');
 const paperWords = require('../data/paperWords.json');
@@ -33,9 +33,9 @@ function blueprintOf({ concepts = {}, conceptOrder = Object.keys(startConcepts) 
 function readType(id, { json }) {
     try {
         const type = JSON.parse(json);
-        const [problem] = checkDraft(type);
+        const [problem] = seriousProblems(type);
         if (problem) throw new Error(problem);
-        return [type];
+        return [withLevels(type)]; // older ones had only one level
     } catch (err) {
         logger.error('Question type %s is not usable: %s', id, err.message);
         return [];

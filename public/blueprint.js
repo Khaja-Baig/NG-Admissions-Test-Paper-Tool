@@ -13,16 +13,8 @@ const typesOf = concept => questionTypes.filter(r => r.concept === concept);
 
 const levelsIn = types => LEVELS.filter(level => types.some(t => t.difficulties.includes(level)));
 
-/** What a row can ask for, each with its level: [{ ruleId, name, level }]. */
-function choicesFor(concept, ruleId) {
-    const own = typesOf(concept);
-    // Types fixed in older blueprints may belong to another concept
-    const types = !ruleId || own.some(t => t.id === ruleId) ? own : [...own, ...questionTypes.filter(t => t.id === ruleId)];
-    return [
-        ...levelsIn(own).map(level => ({ ruleId: '', name: 'Any question', level })),
-        ...types.flatMap(t => levelsIn([t]).map(level => ({ ruleId: t.id, name: shortName(t), level })))
-    ];
-}
+/** The levels a row can have: of its question type, or of any type in the concept. */
+const levelsFor = (concept, ruleId) => levelsIn(ruleId ? questionTypes.filter(t => t.id === ruleId) : typesOf(concept));
 
 function loadBlueprint(blueprint = {}) {
     blueprintDraft = Object.entries(blueprint).map(([concept, slots]) => ({
@@ -35,15 +27,22 @@ function loadBlueprint(blueprint = {}) {
 function renderBlueprint() {
     document.getElementById('blueprintConcepts').innerHTML = blueprintDraft.map((c, i) => {
         const rows = c.slots.map((s, j) => {
-            const choices = choicesFor(c.concept, s.ruleId);
-            const isChosen = o => o.ruleId === s.ruleId && o.level === s.difficulty;
-            if (!choices.some(isChosen)) choices.unshift({ ruleId: s.ruleId, name: 'Not here any more, choose another', level: s.difficulty });
+            const types = typesOf(c.concept).map(t => [t.id, shortName(t)]);
+            if (s.ruleId && !types.some(([id]) => id === s.ruleId)) {
+                // Types fixed in older blueprints may belong to another concept
+                const other = questionTypes.find(t => t.id === s.ruleId);
+                types.push([s.ruleId, other ? shortName(other) : 'Not here any more, choose another']);
+            }
+            const levels = levelsFor(c.concept, s.ruleId);
+            if (!levels.includes(s.difficulty)) levels.push(s.difficulty);
             return `
             <div class="admin-slot-row">
                 <select aria-label="Question type" data-create="createTypeHere" data-create-label="New question type" data-row="${i} ${j}" onchange="chooseType(${i}, ${j}, this.value)">
-                    ${choices.map(o => `<option value="${escapeHtml(`${o.ruleId}|${o.level}`)}" data-level="${escapeHtml(o.level)}" ${isChosen(o) ? 'selected' : ''}>${escapeHtml(o.name)}</option>`).join('')}
+                    ${[['', 'Any question type'], ...types].map(([id, name]) => `<option value="${escapeHtml(id)}" ${id === s.ruleId ? 'selected' : ''}>${escapeHtml(name)}</option>`).join('')}
                 </select>
-                <span class="level ${escapeHtml(s.difficulty)}">${escapeHtml(s.difficulty)}</span>
+                <select class="level ${escapeHtml(s.difficulty)}" aria-label="Difficulty level" onchange="chooseLevel(${i}, ${j}, this.value)">
+                    ${levels.map(l => `<option value="${escapeHtml(l)}" ${l === s.difficulty ? 'selected' : ''}>${upperFirst(escapeHtml(l))}</option>`).join('')}
+                </select>
                 <input type="number" min="1" max="60" value="${s.count}" aria-label="Number of questions"
                     onchange="changeCount(${i}, ${j}, this)">
                 <button class="icon danger" aria-label="Remove row" onclick="removeSlot(${i}, ${j})">✕</button>
@@ -81,9 +80,17 @@ function blueprintEdited() {
     if (at >= 0 && fields()[at]) fields()[at].focus();
 }
 
-function chooseType(i, j, value) {
-    const [ruleId, difficulty] = value.split('|');
-    Object.assign(blueprintDraft[i].slots[j], { ruleId, difficulty });
+/** Keeps the level of the row, when the type has it. */
+function chooseType(i, j, ruleId) {
+    const { concept, slots } = blueprintDraft[i];
+    const levels = levelsFor(concept, ruleId);
+    slots[j].ruleId = ruleId;
+    if (!levels.includes(slots[j].difficulty)) [slots[j].difficulty] = levels;
+    blueprintEdited();
+}
+
+function chooseLevel(i, j, level) {
+    blueprintDraft[i].slots[j].difficulty = level;
     blueprintEdited();
 }
 
@@ -96,7 +103,7 @@ function changeCount(i, j, input) {
 
 function addSlot(i) {
     const { concept, slots } = blueprintDraft[i];
-    slots.push({ ruleId: '', difficulty: levelsIn(typesOf(concept))[0], count: 1 });
+    slots.push({ ruleId: '', difficulty: levelsFor(concept)[0], count: 1 });
     blueprintEdited();
 }
 
@@ -126,7 +133,7 @@ function createTypeHere(typed, select) {
 
 /** Puts a type that was just made in the blueprint on screen. */
 function useNewType({ id, concept }, row) {
-    const [difficulty] = levelsIn(questionTypes.filter(t => t.id === id));
+    const { difficulties: [difficulty] } = questionTypes.find(t => t.id === id); // its usual level
     let block = blueprintDraft.find(c => c.concept === concept);
     if (!block) blueprintDraft.push(block = { concept, slots: [] });
     // In the row it was made from, when that one was still open

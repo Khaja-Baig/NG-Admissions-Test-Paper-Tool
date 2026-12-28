@@ -13,7 +13,7 @@ let menu = null; // { el, anchor, search, items, rows, at, onPick, create }
 
 /**
  * @param {HTMLElement} anchor  the control it belongs to
- * @param {{value: string, text: string, level?: string}[]} items
+ * @param {{value: string, text: string}[]} items
  * @param {{ value?: string, onPick: Function, create?: { label: string, run: Function } }} options
  */
 function openMenu(anchor, items, { value, onPick, create }) {
@@ -53,11 +53,11 @@ function closeMenu(giveFocus = false) {
 function fillMenu(first = false) {
     const typed = menu.search ? menu.search.value.trim() : '';
     const words = typed.toLowerCase().split(/\s+/);
-    const fits = menu.items.filter(i => words.every(w => `${i.text} ${i.level || ''}`.toLowerCase().includes(w)));
+    const fits = menu.items.filter(i => words.every(w => i.text.toLowerCase().includes(w)));
     menu.rows = [...fits, ...(menu.create ? [{ create: true, text: `+ ${menu.create.label}${typed ? `: “${typed}”` : ''}` }] : [])];
     menu.at = Math.max(0, first ? menu.rows.findIndex(r => !r.create && r.value === menu.value) : 0);
     document.getElementById('menuList').innerHTML = menu.rows.map((r, i) =>
-        `<div role="option" id="menuRow${i}" data-at="${i}" class="${r.create ? 'create' : ''}" aria-selected="${!r.create && r.value === menu.value}">${escapeHtml(r.text)}${r.level ? ` <span class="level ${escapeHtml(r.level)}">${escapeHtml(r.level)}</span>` : ''}</div>`).join('')
+        `<div role="option" id="menuRow${i}" data-at="${i}" class="${r.create ? 'create' : ''}" aria-selected="${!r.create && r.value === menu.value}">${escapeHtml(r.text)}</div>`).join('')
         || '<p class="hint">Nothing found</p>';
     showRow();
 }
@@ -118,7 +118,7 @@ function menuKey(e) {
 
 function openSelect(select) {
     const { create, createLabel } = select.dataset;
-    openMenu(select, [...select.options].map(o => ({ value: o.value, text: o.text, level: o.dataset.level })), {
+    openMenu(select, [...select.options].map(o => ({ value: o.value, text: o.text })), {
         value: select.value,
         onPick: value => {
             if (value === select.value) return;

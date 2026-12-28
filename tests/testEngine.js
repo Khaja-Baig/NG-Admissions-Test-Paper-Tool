@@ -5,7 +5,7 @@
 
 const assert = require('assert');
 const { evaluate } = require('../engine/expression');
-const { generate, vary, render, checkType, solve, signatureOf, languagesOf, tryValues, stressType } = require('../engine');
+const { auditQuestion, generate, vary, render, checkType, solve, signatureOf, languagesOf, tryValues, stressType } = require('../engine');
 const { getType, listTypes } = require('../engine/registry');
 const originalAnswers = require('./originalAnswers.json');
 const { tellCount } = require('../engine/options');
@@ -58,6 +58,22 @@ test('every slot in every school blueprint can be filled', () => {
 for (const type of listTypes()) {
     test(`${type.id} passes its own check`, () => assert.deepStrictEqual(checkType(type), []));
 }
+
+test('every question type has every level, with harder numbers from easy to hard', () => {
+    const size = (type, difficulty) => {
+        const biggest = Array.from({ length: 60 }, (_, seed) => {
+            const q = generate(type, { difficulty, seed });
+            return Math.max(...`${render(type, q).text} ${auditQuestion(type, q).working}`.match(/\d+/g).map(Number));
+        }).sort((a, b) => a - b);
+        return biggest[30];
+    };
+    for (const type of listTypes()) {
+        assert.deepStrictEqual(Object.keys(type.difficulties).sort(), ['easy', 'hard', 'medium'], type.id);
+        // In a percentage the largest number is often the 100 itself
+        const [easy, medium, hard] = ['easy', 'medium', 'hard'].map(l => size(type, l));
+        assert(easy <= medium && (medium <= hard || type.concept === 'percentages'), `${type.id}: ${[easy, medium, hard]}`);
+    }
+});
 
 console.log('\nAnswers');
 test('the same answers as the first version of the tool', () => {

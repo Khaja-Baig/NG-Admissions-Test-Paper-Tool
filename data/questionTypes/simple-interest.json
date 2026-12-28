@@ -4,7 +4,11 @@
     "concept": "simple interest",
     "name": "Simple Interest — Find Interest",
     "description": "Find the interest earned in one year.",
-    "difficulties": { "easy": {} },
+    "difficulties": {
+      "easy": {},
+      "medium": { "principal": {"int": [5050, 14950], "step": 50}, "rate": {"pick": [6, 7, 8, 9, 11, 12, 13, 14]} },
+      "hard": { "principal": {"int": [15050, 34950], "step": 50}, "rate": {"pick": [7, 9, 11, 13, 14, 16, 17, 18, 19]} }
+    },
     "variables": {
       "name": { "pool": "names" },
       "principal": { "int": [1000, 10000], "step": 50 },
@@ -23,7 +27,11 @@
     "concept": "simple interest",
     "name": "Simple Interest — Find Principal",
     "description": "Find the starting amount from the final amount, rate and time.",
-    "difficulties": { "medium": {} },
+    "difficulties": {
+      "medium": {},
+      "easy": { "principal": {"int": [500, 5000], "step": 100}, "rate": {"pick": [5, 10]}, "time": {"int": [2, 3]} },
+      "hard": { "principal": {"int": [2050, 12000], "step": 10}, "rate": {"int": [6, 18]}, "time": {"int": [3, 6]} }
+    },
     "variables": {
       "principal": { "int": [1000, 8000], "step": 10 },
       "rate": { "int": [4, 15] },
@@ -42,7 +50,11 @@
     "concept": "simple interest",
     "name": "Simple Interest — Find Total Amount",
     "description": "Find the total amount after some years.",
-    "difficulties": { "medium": {} },
+    "difficulties": {
+      "medium": {},
+      "easy": { "principal": {"int": [500, 5000], "step": 100}, "rate": {"pick": [5, 10]}, "time": {"int": [2, 3]} },
+      "hard": { "principal": {"int": [2050, 15950], "step": 50}, "rate": {"int": [7, 18]}, "time": {"int": [3, 6]} }
+    },
     "variables": {
       "name": { "pool": "names" },
       "principal": { "int": [500, 9000], "step": 50 },
@@ -62,7 +74,11 @@
     "concept": "simple interest",
     "name": "Simple Interest — Find Rate",
     "description": "Find the yearly rate from the principal and one year's interest.",
-    "difficulties": { "hard": {} },
+    "difficulties": {
+      "hard": {},
+      "easy": { "principal": {"int": [100, 2000], "step": 100}, "rate": {"int": [4, 12]} },
+      "medium": { "principal": {"int": [200, 3000], "step": 50}, "rate": {"int": [4, 15]} }
+    },
     "variables": {
       "principal": { "int": [200, 5000], "step": 10 },
       "rate": { "int": [4, 20] }

@@ -8,7 +8,7 @@ const sharing = {
     type: {
         name: 'Share Equally',
         description: 'Sweets are shared equally between children. Find how many each child gets.',
-        difficulties: { easy: {}, medium: { each: { int: [11, 40] } } },
+        difficulties: { easy: {}, medium: { each: { int: [11, 40] } }, hard: { each: { int: [41, 90] } } },
         variables: { children: { int: [3, 20] }, each: { int: [2, 15] } },
         derive: { total: 'children * each' },
         conditions: ['ans != children'],

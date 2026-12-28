@@ -27,6 +27,7 @@ let paperWords = {};        // { en: { sheet, schools, examNames }, hi, mr }
 
 const LANGUAGES = { en: 'English', hi: 'हिन्दी', mr: 'मराठी' };
 const LEVELS = ['easy', 'medium', 'hard'];
+const upperFirst = text => text[0].toUpperCase() + text.slice(1);
 
 const conceptTitle = key => (concepts[key] ? concepts[key].title.en : key);
 const schoolLabel = id => (schools[id] ? schools[id].label : id);

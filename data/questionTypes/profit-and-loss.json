@@ -4,7 +4,11 @@
     "concept": "profit and loss",
     "name": "Profit & Loss — Simple CP vs SP",
     "description": "Bought at one price, sold at another. Profit or loss, and how much?",
-    "difficulties": { "easy": {} },
+    "difficulties": {
+      "easy": {},
+      "medium": { "item": {"pick": ["school bag", "wall clock", "lamp", "lunch box"]}, "costPrice": {"int": [175, 650]}, "sellingPrice": {"int": [150, 750]} },
+      "hard": { "item": {"pick": ["chair", "table fan", "suitcase", "lamp"]}, "costPrice": {"int": [725, 2950]}, "sellingPrice": {"int": [650, 3400]} }
+    },
     "variables": {
       "name": { "pool": "names" },
       "item": { "pick": ["notebook", "cap", "book", "toy car", "water bottle", "lunch box", "pencil box"] },
@@ -32,7 +36,11 @@
     "concept": "profit and loss",
     "name": "Profit & Loss — Target Profit, Find SP",
     "description": "Find the selling price that gives a wanted profit.",
-    "difficulties": { "medium": {} },
+    "difficulties": {
+      "medium": {},
+      "easy": { "costPrice": {"int": [100, 300], "step": 10}, "targetProfit": {"int": [10, 90], "step": 10} },
+      "hard": { "item": {"pick": ["chair", "table fan", "suitcase"]}, "costPrice": {"int": [850, 3950]}, "targetProfit": {"int": [175, 845]} }
+    },
     "variables": {
       "name": { "pool": "names" },
       "item": { "pick": ["chair", "table fan", "school bag", "stool", "wall clock", "lamp", "suitcase"] },
@@ -51,7 +59,11 @@
     "concept": "profit and loss",
     "name": "Profit & Loss — Bulk Buy",
     "description": "Bought by the kg, sold for one total. Find the profit or loss.",
-    "difficulties": { "medium": {} },
+    "difficulties": {
+      "medium": {},
+      "easy": { "quantity": {"int": [2, 6]}, "costPerUnit": {"int": [10, 40], "step": 5} },
+      "hard": { "quantity": {"int": [15, 45]}, "costPerUnit": {"int": [22, 78]} }
+    },
     "variables": {
       "item": { "pick": ["oranges", "apples", "mangoes", "onions", "potatoes", "grapes", "tomatoes"] },
       "quantity": { "int": [3, 12] },
@@ -83,7 +95,11 @@
     "concept": "profit and loss",
     "name": "Profit & Loss — Split Selling",
     "description": "Some items sold at one price, the rest at another. Find the total profit or loss.",
-    "difficulties": { "hard": {} },
+    "difficulties": {
+      "hard": {},
+      "easy": { "totalItems": {"int": [5, 10]}, "costPerUnit": {"int": [5, 15]}, "sellingPrice1": {"int": [4, 20]}, "sellingPrice2": {"int": [4, 20]} },
+      "medium": { "totalItems": {"int": [8, 14]}, "costPerUnit": {"int": [10, 22]}, "sellingPrice1": {"int": [8, 28]}, "sellingPrice2": {"int": [8, 28]} }
+    },
     "variables": {
       "item": { "pick": [{ "one": "pen", "many": "pens" }, { "one": "notebook", "many": "notebooks" }, { "one": "cup", "many": "cups" }, { "one": "soap", "many": "soaps" }, { "one": "candle", "many": "candles" }] },
       "totalItems": { "int": [10, 20] },

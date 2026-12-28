@@ -146,7 +146,7 @@
                         </div>
                     </div>
                     <h3>Blueprint: <span id="blueprintTotal"></span></h3>
-                    <p class="hint">"Any question" picks a different type each time where it can.</p>
+                    <p class="hint">Choose a question type and its level in each row. "Any question type" picks a different one each time where it can.</p>
                     <div id="blueprintConcepts"></div>
                     <button id="addConceptBtn" onclick="addConcept(this)">+ Add concept</button>
                     <div class="actions end sticky">
@@ -270,7 +270,11 @@
         </div>
         <div class="field">
             <label for="pickType">Question type</label>
-            <select id="pickType" onchange="loadExample()"></select>
+            <select id="pickType" onchange="pickTypeChanged()"></select>
+        </div>
+        <div class="field narrow">
+            <label for="pickLevel">Difficulty level</label>
+            <select id="pickLevel" onchange="loadExample()"></select>
         </div>
         <div class="type-example" id="pickExample" aria-live="polite"></div>
         <button class="link" onclick="nextExample()">Show another</button>

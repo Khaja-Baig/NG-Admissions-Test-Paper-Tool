@@ -53,6 +53,14 @@ test('"any question type" spreads over the types before repeating one', () => {
     assert(seen.size > 2, `only ${[...seen]}`);
 });
 
+test('the level of a row can be changed, and "any type" prefers types made for the level', () => {
+    for (const difficulty of ['easy', 'medium', 'hard']) {
+        const [{ questions }] = makeSets({ percentages: [{ ruleId: 'pct_not_fresh', difficulty, count: 2 }, { difficulty, count: 2 }] }, 1);
+        assert(questions.every(q => q.difficulty === difficulty));
+        questions.slice(2).forEach(q => assert.strictEqual(Object.keys(getType(q.ruleId).difficulties)[0], difficulty));
+    }
+});
+
 test('a type with few questions still gives full sets', () => {
     const blueprint = { 'number patterns': [{ ruleId: 'perfect_squares', difficulty: 'medium', count: 6 }] };
     const sets = makeSets(blueprint, 10);

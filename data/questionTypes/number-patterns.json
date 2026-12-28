@@ -26,7 +26,11 @@
     "concept": "number patterns",
     "name": "Increasing Difference Pattern",
     "description": "The difference between terms grows by a fixed amount each time. Find the next term.",
-    "difficulties": { "medium": {} },
+    "difficulties": {
+      "medium": {},
+      "easy": { "start": {"int": [1, 10]}, "firstDifference": {"int": [2, 5]}, "growth": {"int": [1, 2]} },
+      "hard": { "start": {"int": [20, 90]}, "firstDifference": {"int": [7, 19]}, "growth": {"int": [4, 7]} }
+    },
     "variables": {
       "start": { "int": [1, 40] },
       "firstDifference": { "int": [3, 11] },
@@ -51,7 +55,11 @@
     "concept": "number patterns",
     "name": "Perfect Squares Pattern",
     "description": "Consecutive perfect squares. Find the next one.",
-    "difficulties": { "medium": {} },
+    "difficulties": {
+      "medium": {},
+      "easy": { "startBase": {"int": [1, 6], "more": [7, 20]} },
+      "hard": { "startBase": {"int": [13, 25], "more": [26, 40]} }
+    },
     "variables": { "startBase": { "int": [1, 12], "more": [13, 32] }, "length": { "int": [4, 5], "keep": true } },
     "derive": {
       "sequence": "list(i, 0, length - 1, (startBase + i) ^ 2)",
@@ -68,7 +76,11 @@
     "concept": "number patterns",
     "name": "Alternating Multiplier Pattern",
     "description": "Two mixed sequences: odd places multiply by 2, even places by 3. Find the next term.",
-    "difficulties": { "hard": {} },
+    "difficulties": {
+      "hard": {},
+      "easy": { "x1": {"int": [1, 6]}, "x2": {"int": [1, 8]} },
+      "medium": { "x1": {"int": [2, 9]}, "x2": {"int": [2, 9]} }
+    },
     "variables": { "x1": { "int": [2, 15] }, "x2": { "int": [2, 12] } },
     "derive": { "sequence": "list(i, 0, 4, i % 2 == 0 ? x1 * 2 ^ (i / 2) : x2 * 3 ^ ((i - 1) / 2))", "secondTerm": "x2 * 3" },
     "conditions": ["x1 != x2"],

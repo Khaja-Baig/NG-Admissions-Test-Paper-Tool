@@ -23,21 +23,26 @@ function openPicker(replace = null) {
 }
 
 function pickConceptChanged(current = null) {
-    const concept = document.getElementById('pickConcept').value;
-    const choices = LEVELS.flatMap(level => questionTypes
-        .filter(t => t.concept === concept && t.difficulties.includes(level)).map(t => ({ level, id: t.id, name: shortName(t) })));
+    const types = typesOf(document.getElementById('pickConcept').value);
     const select = document.getElementById('pickType');
-    select.innerHTML = choices.map(c =>
-        `<option value="${c.id}|${c.level}">${c.level[0].toUpperCase() + c.level.slice(1)}: ${escapeHtml(c.name)}</option>`).join('');
+    select.innerHTML = types.map(t => `<option value="${escapeHtml(t.id)}">${escapeHtml(shortName(t))}</option>`).join('');
     if (current) {
-        // Start with a type that is not in the paper, of the same level where possible
+        // Start with a type that is not in the paper, one made for the same level where possible
         const inPaper = activePaper().sets[0].questions.map(q => q.ruleId);
-        const isNew = c => !inPaper.includes(c.id);
-        const sameLevel = c => c.level === current.difficulty;
-        const other = choices.find(c => isNew(c) && sameLevel(c)) || choices.find(isNew)
-            || choices.find(c => c.id !== current.ruleId && sameLevel(c));
-        if (other) select.value = `${other.id}|${other.level}`;
+        const isNew = t => !inPaper.includes(t.id);
+        const sameLevel = t => t.difficulties[0] === current.difficulty;
+        const other = types.find(t => isNew(t) && sameLevel(t)) || types.find(isNew) || types.find(t => t.id !== current.ruleId && sameLevel(t));
+        if (other) select.value = other.id;
     }
+    return pickTypeChanged(current && current.difficulty);
+}
+
+/** @param {string} level  to start with; otherwise the usual one of the type */
+function pickTypeChanged(level) {
+    const { difficulties } = questionTypes.find(t => t.id === document.getElementById('pickType').value);
+    const select = document.getElementById('pickLevel');
+    select.innerHTML = LEVELS.filter(l => difficulties.includes(l)).map(l => `<option value="${l}">${upperFirst(l)}</option>`).join('');
+    select.value = difficulties.includes(level) ? level : difficulties[0];
     return loadExample();
 }
 
@@ -49,13 +54,13 @@ function pickError(text) {
 }
 
 async function loadExample() {
-    const chosen = document.getElementById('pickType').value;
-    const [id, difficulty] = chosen.split('|');
+    const chosen = () => ['pickType', 'pickLevel'].map(field => document.getElementById(field).value);
+    const [id, difficulty] = chosen();
     pickPool = [];
     document.getElementById('pickBtn').disabled = true;
     try {
         const { questions } = await postJson(`/api/types/${id}/generate`, { difficulty, count: 40 });
-        if (chosen !== document.getElementById('pickType').value) return; // changed in the meantime
+        if (chosen().join() !== [id, difficulty].join()) return; // changed in the meantime
         const { concept } = questionTypes.find(t => t.id === id);
         // The same numbers with other names would be the same question again
         const numbers = q => (q.question.match(/\d+/g) || [q.question]).join();

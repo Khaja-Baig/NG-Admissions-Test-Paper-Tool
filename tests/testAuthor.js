@@ -45,6 +45,7 @@ const REFUSED_BY_PROGRAM = {
     'no solving steps': c => { delete c.steps; },
     'steps that give another answer': c => { c.steps = { result: 'total - children' }; },
     'a fraction while solving': c => { c.steps = { part: 'total / (children + 1)', result: 'total / children' }; },
+    'only one level': c => { c.difficulties = { easy: {} }; },
     'an unknown level': c => { c.difficulties = { extreme: {} }; },
     'contexts that are not a list': c => { c.contexts = 'text'; }
 };

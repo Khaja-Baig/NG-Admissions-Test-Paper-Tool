@@ -12,7 +12,7 @@
 const WORDS = require('../data/words.json');
 const pools = require('../data/pools.json');
 const { checkType, generate, render, answerText, auditQuestion } = require('./index');
-const { makeType } = require('./patterns');
+const { makeType, limitsAt } = require('./patterns');
 const { getType } = require('./registry');
 
 const LANGUAGES = ['en', 'hi', 'mr'];
@@ -37,7 +37,7 @@ A question type is JSON data. Our program picks the values, works out the answer
 # Fields
 
 - name: short English name. description: one English sentence.
-- difficulties: { "easy": {}, "medium": {}, "hard": {} } with one or more of these levels. Use the levels the request asks for, otherwise one or two that fit. A level may replace variables (they keep their place in the order) or add some, for example { "easy": { "total": { "int": [10, 50], "step": 10 } } }. Everything else is the same for all levels, so a level cannot have its own text or formula: if the request needs that, make the type for the main case.
+- difficulties: { "easy": {}, "medium": {}, "hard": {} } with all three levels, because a person chooses the level later. Put the level of the request first, with {}, and give the other two clearly easier and harder numbers. A level may replace variables (they keep their place in the order) or add some, for example { "easy": { "total": { "int": [10, 50], "step": 10 } } }. Everything else is the same for all levels, so a level cannot have its own text or formula: if the request needs that, make the type for the main case.
 - variables, one of these for each:
   { "int": [min, max], "step": 5 }   a whole number; limits may be formulas using variables written above it, for example [5, "total - 5"]
   { "pick": ["apples", "mangoes"] }   one from a list of words or numbers
@@ -141,7 +141,7 @@ function shapeProblems(type) {
 
     const levels = Object.keys(type.difficulties || {});
     if (!levels.length || !levels.every(l => LEVELS.includes(l) && isObject(type.difficulties[l]))) {
-        problems.push('"difficulties" must use one or more of easy, medium, hard, each with an object');
+        problems.push('"difficulties" must use easy, medium and hard, each with an object');
     }
     const specs = [type.variables || {}, ...levels.map(l => type.difficulties[l] || {})];
     for (const [name, spec] of specs.flatMap(Object.entries)) {
@@ -307,6 +307,7 @@ async function createType({ request, concept, isNewConcept, logic = '', rightAns
 
             onStep('Trying it out with many different numbers');
             problems = [...(isNewConcept ? checkConceptInfo(type.conceptInfo) : []), ...checkDraft(type)];
+            if (!problems.length && !LEVELS.every(l => type.difficulties[l])) problems = ['"difficulties" needs all three levels: easy, medium and hard'];
             if (!problems.length) problems = checkSample(type, reply.sampleValues, rightAnswer);
             if (!problems.length) {
                 onStep('A second AI is solving sample questions without seeing the answers');
@@ -328,6 +329,21 @@ async function createType({ request, concept, isNewConcept, logic = '', rightAns
     throw failed;
 }
 
+/** What makes a type unusable. A pattern may have few different questions: its maker was told. */
+const seriousProblems = type => checkDraft(type).filter(p => !(type.logic && Number((/only (\d+) different questions/.exec(p) || [])[1]) >= 5));
+
+/** Adds the levels that a number pattern does not have yet, where its logic allows them. */
+function withLevels(type) {
+    if (!type.logic) return type;
+    const [usual] = Object.keys(type.difficulties);
+    const difficulties = { ...type.difficulties };
+    for (const level of LEVELS.filter(l => !difficulties[l])) {
+        const variables = limitsAt(type.logic.id, type.variables, LEVELS.indexOf(level) - LEVELS.indexOf(usual));
+        if (!seriousProblems({ ...type, difficulties: { [level]: variables } }).length) difficulties[level] = variables;
+    }
+    return { ...type, difficulties };
+}
+
 /** A question type from a person's own number pattern logic, checked like the others. */
 function createPattern(input) {
     const type = { ...makeType(input), concept: input.concept || 'number patterns', logic: { id: input.logic.id, ops: input.logic.ops || null } };
@@ -340,12 +356,12 @@ function createPattern(input) {
     const [problem] = checkDraft(type);
     const few = /only (\d+) different questions/.exec(problem);
     if (few && Number(few[1]) >= 5) {
-        return { type, notes: [`These limits give only ${few[1]} different questions, so more sets than that will repeat one.`] };
+        return { type: withLevels(type), notes: [`These limits give only ${few[1]} different questions, so more sets than that will repeat one.`] };
     }
     if (few) throw new Error('These limits give too few different questions. Make them wider.');
     if (/limits are too tight|too hard to find/.test(problem)) throw new Error('These limits do not work with this logic. Use smaller numbers, or make the limits wider.');
     if (problem) throw new Error(problem);
-    return { type, notes: [] };
+    return { type: withLevels(type), notes: [] };
 }
 
 /** Examples for a person to check, in every language. */
@@ -360,4 +376,4 @@ function examplesOf(type, count = 4) {
     }));
 }
 
-module.exports = { createType, createPattern, checkDraft, examplesOf, writerPrompt, SOLVER_PROMPT };
+module.exports = { seriousProblems, createType, createPattern, withLevels, checkDraft, examplesOf, writerPrompt, SOLVER_PROMPT };

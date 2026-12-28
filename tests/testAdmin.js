@@ -31,7 +31,7 @@ run('Setup', async t => {
     ({ schools } = await data());
     t('a removed concept stays removed', Object.keys(schools.TEST.blueprint).join() === 'number patterns');
     for (const slot of [{ difficulty: 'easy', count: 0 }, { difficulty: 'easy', count: 61 }, { difficulty: 'impossible' }, {}, null,
-        { ruleId: 'nope', difficulty: 'easy' }, { ruleId: 'perfect_squares', difficulty: 'easy' }]) {
+        { ruleId: 'nope', difficulty: 'easy' }, { ruleId: 'perfect_squares', difficulty: 'impossible' }]) {
         t(`${JSON.stringify(slot)} → 400`, (await save({ 'number patterns': [slot] })).status === 400);
     }
     for (const blueprint of [{ 'number patterns': [] }, { 'number patterns': 'x' }, []]) t(`${JSON.stringify(blueprint)} → 400`, (await save(blueprint)).status === 400);
@@ -111,7 +111,7 @@ run('Setup', async t => {
     view = (await as('GET', `${DRAFTS}/${r.body.job}`)).body;
     t('own logic gives examples at once', view.own && view.examples.length === 4 && view.examples.every(e => e.working.length && e.mr));
     const own = (await as('POST', `${DRAFTS}/${r.body.job}/approve`)).body;
-    t('it is listed as such', (await types()).some(x => x.id === own.id && x.own && x.concept === 'number patterns'));
+    t('it is listed as such, with every level and its own first', (await types()).some(x => x.id === own.id && x.own && x.concept === 'number patterns' && x.difficulties.join() === 'hard,easy,medium'));
     r = await request('POST', `/api/types/${own.id}/generate`, { difficulty: 'hard', count: 10 });
     t('and makes questions', r.body.questions.length === 10);
     t('and can be deleted', (await as('DELETE', `/question-types/${own.id}`)).status === 200);

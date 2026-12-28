@@ -4,7 +4,11 @@
     "concept": "linear equations in two variables",
     "name": "Linear Equation — Bus Capacity",
     "description": "Two kinds of bus. Find how many people can travel.",
-    "difficulties": { "easy": {} },
+    "difficulties": {
+      "easy": {},
+      "medium": { "redSeats": {"int": [70, 120]}, "greenSeats": {"int": [60, 110]}, "redCount": {"int": [6, 12]}, "greenCount": {"int": [7, 14]} },
+      "hard": { "redSeats": {"int": [110, 190]}, "greenSeats": {"int": [105, 185]}, "redCount": {"int": [11, 19]}, "greenCount": {"int": [12, 24]} }
+    },
     "variables": {
       "colours": { "pick": [{ "a": "Red", "b": "Green" }, { "a": "Blue", "b": "White" }, { "a": "Yellow", "b": "Red" }, { "a": "Green", "b": "Blue" }] },
       "redSeats": { "int": [60, 100] },
@@ -24,7 +28,11 @@
     "concept": "linear equations in two variables",
     "name": "Linear Equation — Box Capacity",
     "description": "Two kinds of box. Find how many things can be packed.",
-    "difficulties": { "easy": {} },
+    "difficulties": {
+      "easy": {},
+      "medium": { "yellowCap": {"int": [80, 150]}, "brownCap": {"int": [70, 140]}, "yellowCount": {"int": [8, 15]}, "brownCount": {"int": [9, 16]} },
+      "hard": { "yellowCap": {"int": [125, 250]}, "brownCap": {"int": [110, 240]}, "yellowCount": {"int": [12, 24]}, "brownCount": {"int": [13, 25]} }
+    },
     "variables": {
       "name": { "pool": "names" },
       "item": { "pick": ["books", "toys", "candles", "soaps", "pencils"] },
@@ -46,7 +54,11 @@
     "concept": "linear equations in two variables",
     "name": "Linear Equation — Cashier Notes",
     "description": "Total money and total number of notes are given. Find how many of each.",
-    "difficulties": { "medium": {} },
+    "difficulties": {
+      "medium": {},
+      "easy": { "money": {"pick": [{"a": 1, "b": 2, "aKind": "coins", "bKind": "coins"}, {"a": 1, "b": 5, "aKind": "coins", "bKind": "coins"}, {"a": 5, "b": 10, "aKind": "coins", "bKind": "notes"}, {"a": 10, "b": 20, "aKind": "notes", "bKind": "notes"}]}, "totalNotes": {"int": [20, 60]}, "count1": {"int": [8, "totalNotes - 8"]}, "shift1": {"int": [2, 5]}, "shift2": {"int": [2, 5]} },
+      "hard": { "totalNotes": {"int": [230, 480]}, "count1": {"int": [60, "totalNotes - 60"]}, "shift1": {"int": [5, 20]}, "shift2": {"int": [5, 20]} }
+    },
     "variables": {
       "money": { "pick": [
         { "a": 1, "b": 2, "aKind": "coins", "bKind": "coins" },
@@ -88,7 +100,11 @@
     "concept": "linear equations in two variables",
     "name": "Linear Equation — Notebook & Pen Combo",
     "description": "Two prices and a total. Which combination costs exactly that much?",
-    "difficulties": { "medium": {} },
+    "difficulties": {
+      "medium": {},
+      "easy": { "notebookPrice": {"int": [20, 60], "step": 10}, "penPrice": {"int": [5, 15], "step": 5}, "notebooks": {"int": [5, 12]}, "pens": {"int": [5, 15]}, "shift1": {"int": [1, 3]}, "shift2": {"int": [1, 3]} },
+      "hard": { "notebookPrice": {"int": [55, 145], "step": 5}, "penPrice": {"int": [15, 45], "step": 5}, "notebooks": {"int": [40, 90]}, "pens": {"int": [50, 120]} }
+    },
     "variables": {
       "items": { "pick": [
         { "a": "notebook", "as": "notebooks", "b": "pen", "bs": "pens" },
@@ -124,7 +140,11 @@
     "concept": "linear equations in two variables",
     "name": "Linear Equation — Notes with Ratio",
     "description": "One kind of note is a multiple of the other. Find the count.",
-    "difficulties": { "hard": {} },
+    "difficulties": {
+      "hard": {},
+      "easy": { "money": {"pick": [{"a": 1, "b": 5, "aKind": "coins", "bKind": "coins"}, {"a": 1, "b": 10, "aKind": "coins", "bKind": "notes"}, {"a": 2, "b": 10, "aKind": "coins", "bKind": "notes"}, {"a": 10, "b": 50, "aKind": "notes", "bKind": "notes"}]}, "ratio": {"int": [2, 3]}, "note2Count": {"int": [3, 9]} },
+      "medium": { "ratio": {"int": [2, 3]}, "note2Count": {"int": [4, 12]} }
+    },
     "variables": {
       "name": { "pool": "names" },
       "money": { "pick": [
@@ -155,7 +175,11 @@
     "concept": "linear equations in two variables",
     "name": "Linear Equation — Weight with Sack Ratio",
     "description": "Two kinds of sack in a fixed ratio with a total weight. Find the count of one.",
-    "difficulties": { "hard": {} },
+    "difficulties": {
+      "hard": {},
+      "easy": { "r1": {"int": [2, 3]}, "r2": {"int": [2, 3]}, "multiplier": {"int": [5, 15]} },
+      "medium": { "r1": {"int": [2, 4]}, "r2": {"int": [2, 4]}, "multiplier": {"int": [20, 60]} }
+    },
     "variables": {
       "sacks": { "pick": [
         { "item1": "rice", "w1": 25, "item2": "sugar", "w2": 50 },

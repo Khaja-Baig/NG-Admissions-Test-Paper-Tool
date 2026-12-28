@@ -7,7 +7,7 @@ To add one, add an entry here and run `npm test`, which checks every type.
 |---|---|
 | `id`, `concept`, `name`, `description` | What it is. `concept` must match the concept key used in the school blueprint. |
 | `variables` | What changes in each question (see below). |
-| `difficulties` | Levels. Each may replace or add variables, `{}` uses them as they are. |
+| `difficulties` | The levels easy, medium and hard. Each may replace or add variables, `{}` uses them as they are. The first one is the usual level: "Any question" in a blueprint prefers types whose usual level it asks for. |
 | `derive` | Extra values worked out from the variables, in order. |
 | `conditions` | Rules every question must meet. `ans` is the answer. |
 | `avoid` | Numbers that are right but unfair, such as a total of 100 in a percentage question. The tool does not choose them; a person still can. |

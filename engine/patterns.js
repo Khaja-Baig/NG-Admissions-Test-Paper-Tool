@@ -249,4 +249,26 @@ function makeType({ logic, limits, shown, level, name }) {
     };
 }
 
-module.exports = { findLogic, otherNexts, listLogics, makeType, termsOf };
+/**
+ * The numbers of a pattern at another level: smaller for an easier one, larger for a harder one.
+ * @param {number} by  how many levels up (1, 2) or down (-1, -2)
+ */
+function limitsAt(id, variables, by) {
+    if (id === 'squares' || id === 'cubes') {
+        const [from, to] = variables.start.int;
+        const last = Math.max(from + 4, Math.ceil(to * (1 + by * 0.3)));
+        return { start: { int: [by < 0 ? from : Math.ceil((from + to) / 2), last] } };
+    }
+    return Object.fromEntries(Object.entries(variables).map(([name, spec]) => {
+        const [from, to] = spec.int;
+        const isStart = name === 'start' || name === 'second';
+        const middle = Math.ceil((from + to) / 2);
+        const low = isStart || from === 1 ? Math.max(1, Math.ceil(from / 2)) : Math.max(2, from + by);
+        const int = by < 0
+            ? [low, Math.max(low + (isStart ? 7 : 1), by === -1 ? middle : Math.ceil((from + middle) / 2))]
+            : [middle, to + by * Math.max(isStart ? 4 : 1, Math.ceil((to - from) / 2))];
+        return [name, { ...spec, int }];
+    }));
+}
+
+module.exports = { limitsAt, findLogic, otherNexts, listLogics, makeType, termsOf };

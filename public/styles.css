@@ -289,13 +289,13 @@ input.title-input:hover { border-color: var(--line); }
 .pq-options { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.15rem 1rem; margin-top: 0.35rem; }
 .pq-options.long { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .pq-options .correct { justify-self: start; padding: 0 0.45rem; margin-left: -0.45rem; border-radius: 5px; background: var(--good-soft); color: var(--good); font-weight: 600; }
-.level { display: inline-block; padding: 0 0.5rem; border-radius: 5px; background: var(--soft); color: var(--muted); font-size: 0.8rem; font-weight: 500; }
+.level { display: inline-block; padding: 0 0.5rem; border-radius: 5px; background-color: var(--soft); color: var(--muted); font-size: 0.8rem; font-weight: 500; }
 .pq-actions { flex: none; display: flex; flex-wrap: wrap; justify-content: flex-end; align-content: flex-start; align-items: center; gap: 0.1rem 0.25rem; }
 .pq-actions .level { min-width: 4.3rem; margin-right: 0.35rem; text-align: center; }
 
-.level.easy { background: #e6f2e2; color: #33662a; }
-.level.medium { background: #fbeed3; color: #7a5200; }
-.level.hard { background: #f9e0d8; color: #92351a; }
+.level.easy { background-color: #e6f2e2; color: #33662a; }
+.level.medium { background-color: #fbeed3; color: #7a5200; }
+.level.hard { background-color: #f9e0d8; color: #92351a; }
 
 /* ---- Setup ---- */
 .login { max-width: 25rem; margin: 2rem auto; }
@@ -308,8 +308,7 @@ input.title-input:hover { border-color: var(--line); }
 .admin-concept-block { margin: 0.75rem 0; padding: 0.9rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--soft); }
 .admin-concept-block-header { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.6rem; }
 .admin-concept-block-header h4 { flex: 1; min-width: 0; margin: 0; font-size: 1.05rem; }
-.admin-slot-row .level { place-self: center start; min-width: 4.6rem; font-size: 0.9rem; text-align: center; }
-.menu .level { flex: none; font-weight: 500; }
+select.level { width: 7.5rem; padding: 0.45rem 2rem 0.45rem 0.75rem; border-radius: 8px; font-size: 1rem; font-weight: 600; }
 .concept-total { flex: none; min-width: 6.5rem; text-align: right; color: var(--muted); font-size: 0.9rem; }
 .admin-slot-row { display: grid; grid-template-columns: minmax(0, 1fr) auto 5rem auto; gap: 0.5rem; margin-bottom: 0.5rem; }
 .icon { flex: none; padding: 0.3rem 0.65rem; }
@@ -423,8 +422,8 @@ input[type="radio"] { width: 1.1rem; height: 1.1rem; margin: 0; accent-color: va
     .concept-total { margin-right: auto; text-align: left; }
     .admin-slot-row { display: flex; flex-wrap: wrap; }
     .admin-slot-row select { flex: 1 1 100%; min-width: 0; }
-    .admin-slot-row .level { margin-right: auto; }
-    .admin-slot-row input { width: 5rem; }
+    .admin-slot-row select.level { flex: 0 1 7.5rem; margin-right: auto; }
+    .admin-slot-row input { width: 4.2rem; }
 }
 /* Very large screens: everything larger */
 @media (min-width: 2200px) { :root { font-size: 125%; } }

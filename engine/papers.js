@@ -16,8 +16,12 @@ const countOf = slot => (slot.count === undefined ? 1 : slot.count);
 const setName = i => String.fromCharCode(65 + i);
 const signature = question => signatureOf(getType(question.typeId), question);
 
-const poolFor = (concept, difficulty) =>
-    listTypes().filter(t => t.concept === concept && Object.hasOwn(t.difficulties, difficulty));
+/** Types for "any question" of a level: the ones made for that level first (it is the first they list). */
+function poolFor(concept, difficulty) {
+    const types = listTypes().filter(t => t.concept === concept && Object.hasOwn(t.difficulties, difficulty));
+    const usual = types.filter(t => Object.keys(t.difficulties)[0] === difficulty);
+    return usual.length ? usual : types;
+}
 
 /** One entry per question: { concept, difficulty, ruleId? }, in paper order. */
 function planOf(blueprint) {

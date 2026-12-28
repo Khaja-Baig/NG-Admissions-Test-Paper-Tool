@@ -4,7 +4,11 @@
     "concept": "percentages",
     "name": "Percentage — Not Fresh",
     "description": "Some items out of a total are fresh. Find the percentage that is not fresh.",
-    "difficulties": { "easy": {} },
+    "difficulties": {
+      "easy": {},
+      "medium": { "total": {"int": [120, 400], "step": 10}, "fresh": {"int": [20, "total - 20"]} },
+      "hard": { "total": {"int": [425, 975], "step": 25}, "fresh": {"int": [40, "total - 40"]} }
+    },
     "variables": {
       "item": { "pick": ["apples", "mangoes", "oranges", "bananas", "guavas", "tomatoes", "lemons"] },
       "total": { "int": [20, 100] },
@@ -25,7 +29,11 @@
     "concept": "percentages",
     "name": "Percentage — After Addition",
     "description": "More of one kind is added to a group. Find its new percentage.",
-    "difficulties": { "medium": {} },
+    "difficulties": {
+      "medium": {},
+      "easy": { "total": {"int": [10, 45]}, "subset": {"int": [2, "total - 5"]}, "added": {"int": [2, 12]} },
+      "hard": { "total": {"int": [110, 300]}, "subset": {"int": [10, "total - 20"]}, "added": {"int": [20, 90]} }
+    },
     "variables": {
       "name": { "pool": "names" },
       "flower": { "pick": ["roses", "lilies", "marigolds", "sunflowers", "lotuses"] },
@@ -48,7 +56,11 @@
     "concept": "percentages",
     "name": "Percentage — Find How Many to Add",
     "description": "How many more of one kind are needed to reach a target percentage.",
-    "difficulties": { "hard": {} },
+    "difficulties": {
+      "hard": {},
+      "easy": { "redCount": {"int": [10, 40]}, "blueCount": {"int": [2, 20]}, "targetPercent": {"pick": [20, 25, 50]} },
+      "medium": { "redCount": {"int": [15, 45]}, "blueCount": {"int": [5, 25]}, "targetPercent": {"pick": [20, 25, 40, 50]} }
+    },
     "variables": {
       "name": { "pool": "names" },
       "item": { "pick": ["ribbons", "balloons", "beads", "marbles", "stickers"] },
@@ -69,7 +81,11 @@
     "concept": "percentages",
     "name": "Percentage — Part of Whole",
     "description": "Find what percentage a part is of the whole.",
-    "difficulties": { "easy": {} },
+    "difficulties": {
+      "easy": {},
+      "medium": { "total": {"pick": [40, 45, 55, 60, 65, 75, 80, 85, 90, 95]} },
+      "hard": { "total": {"pick": [35, 45, 55, 65, 75, 85, 95]} }
+    },
     "variables": {
       "total": { "int": [30, 100] },
       "subset": { "int": [5, "total - 5"] }
@@ -95,7 +111,11 @@
     "concept": "percentages",
     "name": "Percentage — Discount/Tax Amount",
     "description": "Find the amount of a discount, tax or cashback on a price.",
-    "difficulties": { "medium": {} },
+    "difficulties": {
+      "medium": {},
+      "easy": { "price": {"int": [100, 1000], "step": 50}, "percent": {"pick": [5, 10, 20, 25, 50]} },
+      "hard": { "price": {"int": [1050, 4950], "step": 10}, "percent": {"pick": [11, 12, 13, 14, 15, 16, 17, 18, 22, 24, 28, 32, 35, 36, 38]} }
+    },
     "variables": {
       "item": { "pick": ["jacket", "shirt", "bag", "pair of shoes", "watch", "saree", "kurta", "laptop bag", "sweater", "blazer"] },
       "price": { "int": [200, 2000], "step": 10 },
@@ -117,7 +137,11 @@
     "concept": "percentages",
     "name": "Percentage — Marks Percentage",
     "description": "Find the percentage from marks obtained and total marks.",
-    "difficulties": { "medium": {} },
+    "difficulties": {
+      "medium": {},
+      "easy": { "totalMarks": {"pick": [10, 20, 25, 50]}, "marksObtained": {"int": [4, "totalMarks - 2"]} },
+      "hard": { "totalMarks": {"pick": [35, 40, 45, 55, 60, 65, 70, 75, 80, 85, 90, 95]}, "marksObtained": {"int": [12, "totalMarks - 5"]} }
+    },
     "variables": {
       "name": { "pool": "names" },
       "totalMarks": { "int": [25, 100] },
@@ -142,7 +166,11 @@
     "concept": "percentages",
     "name": "Percentage — Population/Value Change",
     "description": "Find the new value after a percentage increase or decrease.",
-    "difficulties": { "hard": {} },
+    "difficulties": {
+      "hard": {},
+      "easy": { "population": {"int": [200, 2000], "step": 100}, "rate": {"pick": [5, 10, 20, 25, 50]} },
+      "medium": { "population": {"int": [500, 3000], "step": 50}, "rate": {"pick": [5, 8, 10, 12, 15, 20, 25]} }
+    },
     "variables": {
       "isIncrease": { "pick": [true, false], "keep": true },
       "population": { "int": [500, 5000], "step": 10 },
