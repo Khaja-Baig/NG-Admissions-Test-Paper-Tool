@@ -12,7 +12,7 @@ const workingHtml = working => (working.length
 // ---- Test it yourself ----
 
 const TEST_SIZE = 5;
-let test = null; // { places: [{ set, index }], at, answers: [letter], wrong: [place] }
+let test = null; // { places: [{ set, index }], at, answer, proof, solved, wrong: [place], unclear: [place] }
 
 function openTest() {
     startTest();
@@ -31,7 +31,7 @@ function startTest() {
         const least = Math.min(...places.map(used));
         picked.push(...places.splice(places.findIndex(p => used(p) === least), 1));
     }
-    test = { places: picked, at: 0, answer: null, agreed: 0, doubts: [] };
+    test = { places: picked, at: 0, answer: null, proof: null, solved: 0, wrong: [], unclear: [] };
     renderTest();
 }
 
@@ -40,12 +40,14 @@ function renderTest() {
     const body = document.getElementById('testBody');
     if (test.at === test.places.length) {
         const total = test.places.length;
+        const again = (title, list) => (list.length ? `<h3>${title}</h3><ul>${list.map(p =>
+            `<li><button class="link" onclick="closeDialog('testDialog'); showQuestion(${p.set}, ${p.index})">Set ${paper.sets[p.set].name}, Q${p.index + 1}</button></li>`).join('')}</ul>` : '');
         body.innerHTML = `
-            <div class="result"><b>${test.agreed} of ${total}</b><p>${test.agreed === total
-                ? 'You and the tool agree on every question.'
-                : `You and the tool agree on ${test.agreed}. ${test.doubts.length ? 'Look at these again:' : 'The others were slips on your side.'}`}</p></div>
-            ${test.doubts.length ? `<ul>${test.doubts.map(p =>
-                `<li><button class="link" onclick="closeDialog('testDialog'); showQuestion(${p.set}, ${p.index})">Set ${paper.sets[p.set].name}, Q${p.index + 1}</button> You can give it new numbers, swap it or remove it there.</li>`).join('')}</ul>` : ''}
+            <div class="result"><b>You solved ${test.solved} of ${total}</b><p>${test.wrong.length
+                ? `The tool was wrong in ${test.wrong.length} of ${total}.`
+                : total ? `The tool was right in all ${total}.` : 'You skipped every question.'}</p></div>
+            ${again('Wrong in the tool. Change or remove:', test.wrong)}
+            ${again('Not clear to you. Read again, and swap if needed:', test.unclear)}
             <div class="actions end"><button onclick="startTest()">Test ${TEST_SIZE} more</button>
                 <button class="primary" onclick="closeDialog('testDialog')">Done</button></div>`;
         return;
@@ -64,11 +66,12 @@ function renderTest() {
             return `<button class="answer ${mark}" ${done ? 'disabled' : ''} onclick="answerTest('${o.letter}')"><b>${o.letter}</b> ${escapeHtml(o.text)}</button>`;
         }).join('')}</div>
         ${!done ? '<p class="hint">Solve it on paper first, then choose your answer.</p>' : `
-            <p class="verdict ${agree ? 'good' : ''}">${agree ? '✓ The tool has the same answer.' : `The tool's answer is ${q.correctLetter}.`} This is how it solves it:</p>
-            ${checked ? workingHtml(checked.working) : ''}`}
+            <p class="verdict ${agree ? 'good' : ''}">${agree ? '✓ You and the tool have the same answer.'
+                : `You chose ${test.answer}. The tool's answer is ${q.correctLetter}.`} This is how it solves it:</p>
+            ${checked ? workingHtml(checked.working) : ''}${agree ? '' : proofHtml()}`}
         <div class="actions end">${!done ? '<button onclick="nextTest()">Skip</button>'
-            : agree ? '<button class="primary" onclick="nextTest()">Next</button>'
-                : '<button onclick="nextTest(true)">I think the tool is wrong</button><button class="primary" onclick="nextTest()">The tool is right</button>'}</div>`;
+            : `${agree || test.proof ? '' : '<button id="proveBtn" onclick="proveAnswer()">I think the tool is wrong</button>'}
+                <button class="primary" onclick="nextTest()">Next</button>`}</div>`;
     const next = body.querySelector('.primary');
     if (next) next.focus();
 }
@@ -76,15 +79,63 @@ function renderTest() {
 function answerTest(letter) {
     const { set, index } = test.places[test.at];
     test.answer = letter;
-    if (letter === activePaper().sets[set].questions[index].correctLetter) test.agreed++;
+    if (letter === activePaper().sets[set].questions[index].correctLetter) test.solved++;
     renderTest();
 }
 
-function nextTest(doubt = false) {
-    if (doubt) test.doubts.push(test.places[test.at]);
+/**
+ * The person says that the tool is wrong. Saying it changes nothing: the server solves the
+ * question again from its numbers, and only a real difference counts against the tool.
+ */
+async function proveAnswer() {
+    const place = test.places[test.at];
+    const q = activePaper().sets[place.set].questions[place.index];
+    const { typeId, difficulty, context, values } = q.source;
+    const mine = test;
+    document.getElementById('proveBtn').disabled = true;
+    try {
+        const [again, { sets: [[result]] }] = await Promise.all([
+            postJson(`/api/rules/${typeId}/try`, { difficulty, context, values }),
+            postJson('/api/papers/check', { sets: [{ name: 'A', questions: [forServer(q)] }] })
+        ]);
+        if (mine !== test) return;
+        const text = letter => q.displayOptions.find(o => o.letter === letter).text;
+        const right = text(q.correctLetter);
+        const same = again.answer === right && !result.problems.length;
+        test.proof = { same, again: again.answer, right, yours: text(test.answer), working: result.working, problem: result.problems[0] };
+        if (!same) test.wrong.push(place);
+        renderTest();
+    } catch (e) {
+        toast(e.message, 'error');
+        if (mine === test) renderTest();
+    }
+}
+
+function proofHtml() {
+    const { proof } = test;
+    if (!proof) return '';
+    if (!proof.same) {
+        return `<div class="proof bad"><b>You are right to doubt it.</b> <p>${escapeHtml(proof.problem || `Solved again, the answer is ${proof.again}, not ${proof.right}.`)}
+            This question is on the list at the end.</p></div>`;
+    }
+    const unclear = test.unclear.includes(test.places[test.at]);
+    return `<div class="proof"><b>Checked again. The tool is right.</b>
+        <ul><li class="yes">Solved again from the numbers: ${escapeHtml(proof.again)}</li>
+        <li class="yes">Solved step by step: ${escapeHtml(proof.working.at(-1) || proof.right)}</li>
+        <li class="no">Your answer, ${escapeHtml(proof.yours)}, does not come out in either way</li></ul>
+        <p class="hint">Nothing in your paper changes. ${unclear ? 'Noted: you find it at the end.'
+            : '<button class="link" onclick="markUnclear()">The wording is not clear to me</button>'}</p></div>`;
+}
+
+function markUnclear() {
+    test.unclear.push(test.places[test.at]);
+    renderTest();
+}
+
+function nextTest() {
     // A skipped question does not count
     if (test.answer === null) test.places.splice(test.at, 1); else test.at++;
-    test.answer = null;
+    test.answer = test.proof = null;
     renderTest();
 }
 
@@ -105,26 +156,54 @@ function tryNumbers(id) {
 }
 
 async function openNumbers(start) {
-    numbers = { ...start, question: null };
+    numbers = { ...start, question: null, shown: [] };
     const inPaper = numbers.index !== null;
     document.getElementById('numbersTitle').textContent = inPaper
-        ? `Edit Q${numbers.index + 1} in Set ${activePaper().sets[activeSetIndex].name}` : 'Try your own numbers';
+        ? `Change the numbers of Q${numbers.index + 1} in Set ${activePaper().sets[activeSetIndex].name}` : 'Try your own numbers';
     document.getElementById('numbersHint').textContent = inPaper
         ? 'Only this set changes. The tool works out the answer and new options.'
         : 'Put in numbers from a textbook, and see if the answer is the same.';
     document.getElementById('numbersUse').hidden = !inPaper;
     document.getElementById('numbersClose').textContent = inPaper ? 'Cancel' : 'Close';
     try {
-        const { fields } = await askNumbers();
-        document.getElementById('numbersFields').innerHTML = fields.map(f => `
-            <div><span>${escapeHtml(f.label)}</span>${f.choices
-                ? `<select data-field="${escapeHtml(f.name)}" aria-label="${escapeHtml(f.label)}" onchange="numbersTyped()">${f.choices.map((c, i) =>
-                    `<option value="${i}" ${i === f.value ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('')}</select>`
-                : `<input type="number" data-field="${escapeHtml(f.name)}" aria-label="${escapeHtml(f.label)}" value="${f.value}" oninput="numbersTyped()">`}</div>`).join('');
+        await showNumbers();
         document.getElementById('numbersDialog').showModal();
     } catch (e) {
         toast(e.message, 'error');
     }
+}
+
+/** New numbers from the tool: in a paper, ones that no set has. */
+async function randomNumbers() {
+    const button = document.getElementById('numbersRandom');
+    button.disabled = true;
+    try {
+        if (numbers.index === null) {
+            numbers.values = undefined;
+        } else {
+            const paper = activePaper();
+            const [q] = await varyQuestions([paper.sets[activeSetIndex].questions[numbers.index]],
+                [...paper.sets.flatMap(s => s.questions), ...numbers.shown]);
+            numbers.shown.push(q);
+            Object.assign(numbers, { values: q.source.values, context: q.source.context });
+        }
+        numbers.chosen = undefined;
+        await showNumbers();
+    } catch (e) {
+        toast(e.message, 'error');
+    } finally {
+        button.disabled = false;
+    }
+}
+
+/** The fields for the numbers, and the question with them. */
+async function showNumbers() {
+    const { fields } = await askNumbers();
+    document.getElementById('numbersFields').innerHTML = fields.map(f => `
+        <div><span>${escapeHtml(f.label)}</span>${f.choices
+            ? `<select data-field="${escapeHtml(f.name)}" aria-label="${escapeHtml(f.label)}" onchange="numbersTyped()">${f.choices.map((c, i) =>
+                `<option value="${i}" ${i === f.value ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('')}</select>`
+            : `<input type="number" data-field="${escapeHtml(f.name)}" aria-label="${escapeHtml(f.label)}" value="${f.value}" oninput="numbersTyped()">`}</div>`).join('');
 }
 
 function numbersTyped() {

@@ -1,14 +1,16 @@
 // ============================================================================
 // QUESTION TYPES (Setup > Question types)
 // ============================================================================
-// Lists every question type, and makes new ones with Claude: the server writes and
-// checks a draft, and a person looks at examples in each language and approves it.
+// Lists every question type, and has the dialog that makes new ones. That dialog opens
+// from a blueprint: a new concept with its first question, or a new type in a concept.
+// Numbers such as 2, 5, 11, 23 need no AI: the tool finds their logic. For the rest,
+// Claude writes a draft and the server checks it. A person approves each one.
 
 let aiReady = false;
 let aiJob = null;        // id of the draft on screen
 let aiView = null;       // what the server said about it
 let aiLang = 'en';
-const NEW_CONCEPT = '__new__';
+let making = null;       // { concept, row, run }: concept is null for a new one
 const AI_LANGUAGES = { en: 'English', hi: 'हिन्दी', mr: 'मराठी' };
 
 // ---- The list ----
@@ -21,11 +23,10 @@ function renderTypes() {
             <summary><b class="dot" style="${colourOf(concept)}">${escapeHtml(conceptTitle(concept))}</b> <span class="hint">${plural(typesOf(concept).length, 'type')}</span></summary>
             ${typesOf(concept).map(t => `
                 <div class="type-row">
-                    <div>${escapeHtml(t.name)} ${t.added ? `<span class="badge">${t.own ? 'Your logic' : 'Made with AI'}</span>` : ''}
+                    <div>${escapeHtml(shortName(t))} ${t.added ? `<span class="badge">${t.own ? 'Your logic' : 'Made with AI'}</span>` : ''}
                         <p class="hint">${escapeHtml(t.description || '')}</p></div>
                     <span class="hint">${t.difficulties.map(escapeHtml).join(', ')}</span>
-                    <button class="small" onclick="showTypeExample('${escapeHtml(t.id)}', this)">Example</button>
-                    <button class="small" onclick="stressType('${escapeHtml(t.id)}', this)">Test</button>
+                    <button class="small" onclick="stressType('${escapeHtml(t.id)}', this)">See and test</button>
                     ${t.added ? `<button class="small danger" onclick="deleteType('${escapeHtml(t.id)}')">Delete</button>` : ''}
                 </div>`).join('')}
             <div class="concept-words">
@@ -37,14 +38,6 @@ function renderTypes() {
                 <button class="small" onclick="saveConceptWords(this)">Save title and explanation</button>
             </div>
         </details>`).join('');
-
-    showMaker(maker);
-    const select = document.getElementById('aiConcept');
-    const chosen = select.value;
-    select.innerHTML = concepts.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(conceptTitle(c))}</option>`).join('')
-        + `<option value="${NEW_CONCEPT}">New concept…</option>`;
-    if ([...select.options].some(o => o.value === chosen)) select.value = chosen;
-    aiConceptChanged();
 }
 
 async function saveConceptWords(button) {
@@ -68,21 +61,6 @@ async function saveConceptWords(button) {
     }
 }
 
-async function showTypeExample(id, button) {
-    try {
-        const { question } = await postJson(`/api/rules/${id}/generate`, {});
-        const row = button.closest('.type-row');
-        const old = row.querySelector('.type-example');
-        if (old) old.remove();
-        row.insertAdjacentHTML('beforeend', `
-            <div class="type-example"><p>${escapeHtml(question.question)}</p>
-            ${optionsHtml(question, true)}</div>`);
-        button.textContent = 'Another';
-    } catch (e) {
-        toast(e.message, 'error');
-    }
-}
-
 async function deleteType(id) {
     const type = questionTypes.find(t => t.id === id);
     if (!confirm(`Delete "${type.name}"? Papers that already use it can still be printed in English, but not changed or translated.`)) return;
@@ -98,30 +76,90 @@ async function deleteType(id) {
 
 // ---- Making one ----
 
-let maker = 'pattern';
+const field = id => document.getElementById(id);
+const maker = { form: 'makerForm', progress: 'aiProgress', draft: 'aiDraft' };
 
-function showMaker(name) {
-    maker = name;
-    document.querySelectorAll('[data-maker]').forEach(b => b.classList.toggle('active', b.dataset.maker === name));
-    document.getElementById('patternForm').hidden = name !== 'pattern';
-    document.getElementById('aiMissing').hidden = name !== 'ai' || aiReady;
-    document.getElementById('aiForm').hidden = name !== 'ai' || !aiReady;
+/** Shows one part of the dialog. */
+function showMaker(part) {
+    for (const [name, id] of Object.entries(maker)) field(id).hidden = name !== part;
+    field('makerDialog').scrollTop = 0;
+}
+
+/**
+ * @param {string} [concept]  left out for a new concept
+ * @param {string} [typed]    what the person wrote in the list: a name, or already the question
+ * @param {number} [row]      the row of the blueprint that it is for
+ */
+function openMaker({ concept = null, typed = '', row = null }) {
+    making = { concept, row, run: 0 };
+    aiJob = aiView = null;
+    const isQuestion = /[?？]|\d/.test(typed);
+    field('makerTitle').textContent = concept ? `New question type in ${conceptTitle(concept)}` : 'New concept and its first question';
+    field('makerConceptField').hidden = Boolean(concept);
+    field('makerConcept').value = concept || isQuestion ? '' : typed;
+    field('makerName').value = concept && !isQuestion ? typed : '';
+    field('aiRequest').value = isQuestion ? typed : '';
+    field('aiRequest').placeholder = concept === 'number patterns' ? 'e.g. 2, 5, 11, 23, 47'
+        : 'e.g. A car travels 240 km in 4 hours. How far does it go in 7 hours at the same speed?';
+    for (const id of ['aiLogic', 'aiAnswer']) field(id).value = '';
+    makerError('');
+    showMaker('form');
+    resetPattern();
+    if (isQuestion) exampleTyped();
+    field('makerDialog').showModal();
+    field(concept || field('makerConcept').value ? 'aiRequest' : 'makerConcept').focus();
+}
+
+function closeMaker() {
+    const busy = making.run && !field('aiProgress').hidden;
+    if ((busy || aiView) && !confirm('Close without adding this question type?')) return;
+    making.run = 0;
+    field('makerDialog').close();
+}
+
+function makerError(text) {
+    field('makerError').textContent = text;
+    field('makerError').hidden = !text;
+}
+
+/** Without a pattern logic on screen, the question goes to the AI. */
+function showParts() {
+    const pattern = !field('patternDetails').hidden;
+    field('aiParts').hidden = pattern || !aiReady;
+    field('aiMissing').hidden = pattern || aiReady;
+    field('makerGo').disabled = !pattern && !aiReady;
+    field('patternManual').hidden = pattern || making.concept !== 'number patterns';
+}
+
+async function makerGo() {
+    makerError('');
+    // Pressed right after typing: the logic is not on screen yet
+    clearTimeout(exampleTyped.timer);
+    if (patternTerms().join() !== foundFor) await findPattern();
+    if (!making.concept && !field('makerConcept').value.trim()) return makerError('Give the new concept a name.');
+    return field('patternDetails').hidden ? aiCreate() : makePattern();
 }
 
 // ---- A number pattern from the person's own logic, without AI ----
 
 let logics = [];         // every logic: { id, label, ops, params, level, min, limits }
 let foundLogic = [];     // the ones that fit the example
+let foundFor = '';       // the example that was looked at last
 let patternShown = 5;    // how many numbers the student sees
 
 const OP_WORDS = { '+': 'Add', '-': 'Subtract', '*': 'Multiply by', '/': 'Divide by' };
-const patternTerms = () => (document.getElementById('patternExample').value.match(/\d+/g) || []).map(Number);
+/** The numbers of an example that is only numbers, such as "2, 5, 11, 23, __". */
+const patternTerms = () => {
+    const text = field('aiRequest').value;
+    return /^(?:[\d\s,;_?…]|\.{2,})+$/.test(text) ? (text.match(/\d+/g) || []).map(Number) : [];
+};
 
 function resetPattern() {
+    foundFor = '';
     foundLogic = [];
     document.getElementById('patternFound').innerHTML = '';
     document.getElementById('patternDetails').hidden = true;
-    document.getElementById('patternManual').hidden = false;
+    showParts();
 }
 
 const findLogics = async terms => {
@@ -130,14 +168,19 @@ const findLogics = async terms => {
     return data.found;
 };
 
-function patternTyped() {
-    clearTimeout(patternTyped.timer);
-    patternTyped.timer = setTimeout(findPattern, 350);
+function exampleTyped() {
+    clearTimeout(exampleTyped.timer);
+    exampleTyped.timer = setTimeout(findPattern, 350);
 }
 
 async function findPattern() {
     const terms = patternTerms();
-    if (terms.length < 3) return resetPattern();
+    foundFor = terms.join();
+    if (terms.length < 3) {
+        // Words: leave a logic that was chosen by hand
+        if (foundLogic.length || !field('aiRequest').value.trim()) resetPattern();
+        return;
+    }
     try {
         const found = await findLogics(terms);
         if (patternTerms().join() !== terms.join()) return; // typed more in the meantime
@@ -146,11 +189,11 @@ async function findPattern() {
         return toast(e.message, 'error');
     }
     patternShown = Math.min(9, terms.length);
-    document.getElementById('patternManual').hidden = false;
     if (!foundLogic.length) {
         document.getElementById('patternDetails').hidden = true;
+        showParts();
         document.getElementById('patternFound').innerHTML = `<p class="message">I could not find a logic in these numbers. ${terms.length < 6
-            ? 'Add one or two more numbers' : 'Check the numbers'}, choose the logic yourself, or describe it to the AI.</p>`;
+            ? 'Add one or two more numbers' : 'Check the numbers'}${aiReady ? ', or write the logic in words below' : ''}.</p>`;
         return;
     }
     const clear = new Set(foundLogic.map(f => f.next)).size === 1;
@@ -195,7 +238,7 @@ function showLogic(logic, limits, level) {
     const el = document.getElementById('patternDetails');
     el.dataset.logic = logic.id;
     el.hidden = false;
-    document.getElementById('patternManual').hidden = true;
+    showParts();
     el.innerHTML = `
         <div class="row">
             <div class="field grow"><label for="logicId">Logic</label>
@@ -211,8 +254,7 @@ function showLogic(logic, limits, level) {
                 <input type="number" id="patternCount" min="${def.min}" max="9" value="${Math.max(def.min, patternShown)}" aria-label="Numbers the student sees"></div>
             <div><span>Level</span>
                 <select id="patternLevel" aria-label="Level">${['easy', 'medium', 'hard'].map(l => option(l, l, level)).join('')}</select></div>
-        </div>
-        <button class="primary" id="patternMake" onclick="makePattern()">Show me questions</button>`;
+        </div>`;
 }
 
 const chosenOps = () => {
@@ -222,7 +264,7 @@ const chosenOps = () => {
 const opsChanged = () => logicChanged(document.getElementById('logicId').value, chosenOps());
 
 async function makePattern() {
-    const button = document.getElementById('patternMake');
+    const button = field('makerGo');
     button.disabled = true;
     try {
         const limits = Object.fromEntries([...document.querySelectorAll('[data-limit]')].map(row =>
@@ -232,15 +274,15 @@ async function makePattern() {
             method: 'POST',
             body: JSON.stringify({
                 logic: { id: document.getElementById('patternDetails').dataset.logic, ops: chosenOps() },
-                limits, shown: patternShown, level: document.getElementById('patternLevel').value
+                limits, shown: patternShown, level: document.getElementById('patternLevel').value,
+                concept: making.concept || field('makerConcept').value.trim(), name: field('makerName').value.trim()
             })
         });
         aiView = await adminJson(`/api/admin/question-types/drafts/${job}`);
         aiJob = job;
         renderDraft();
-        document.getElementById('aiDraft').scrollIntoView({ behavior: 'smooth', block: 'start' });
     } catch (e) {
-        toast(e.message, 'error');
+        makerError(e.message);
     } finally {
         button.disabled = false;
     }
@@ -248,61 +290,61 @@ async function makePattern() {
 
 // ---- Making one with Claude ----
 
-function aiConceptChanged() {
-    document.getElementById('aiNewConceptField').hidden = document.getElementById('aiConcept').value !== NEW_CONCEPT;
-}
-
 function aiCreate() {
-    const chosen = document.getElementById('aiConcept').value;
-    const concept = chosen === NEW_CONCEPT ? document.getElementById('aiNewConcept').value.trim() : chosen;
-    const request = document.getElementById('aiRequest').value.trim();
-    if (!concept) return toast('Give the new concept a name.', 'error');
-    if (!request) return toast('Describe the question, or paste a sample.', 'error');
-    const value = id => document.getElementById(id).value.trim();
-    return aiRun({ concept, request, logic: value('aiLogic'), rightAnswer: value('aiAnswer') });
+    const value = id => field(id).value.trim();
+    if (!value('aiRequest')) return makerError('Write an example question, or describe it.');
+    return aiRun({
+        concept: making.concept || value('makerConcept'), name: value('makerName'),
+        request: value('aiRequest'), logic: value('aiLogic'), rightAnswer: value('aiAnswer')
+    });
 }
 
 function aiChange() {
-    const request = document.getElementById('aiChangeText').value.trim();
+    const request = field('aiChangeText').value.trim();
     if (!request) return toast('Write what should change.', 'error');
     return aiRun({ from: aiJob, request });
 }
 
 /** Starts a job and shows how it is going until it is done. */
 async function aiRun(body) {
-    const progress = document.getElementById('aiProgress');
-    const start = document.getElementById('aiStart');
-    const say = text => { progress.textContent = `${text}. This can take a few minutes.`; };
-    document.getElementById('aiDraft').hidden = true;
-    progress.hidden = false;
-    start.disabled = true;
+    const mine = making;
+    const run = ++mine.run;
+    const stopped = () => mine !== making || mine.run !== run;
+    const say = text => { field('aiProgress').textContent = `${text}. This can take a few minutes.`; };
     say('Starting');
+    showMaker('progress');
     try {
         const { job } = await adminJson('/api/admin/question-types/drafts', { method: 'POST', body: JSON.stringify(body) });
         let view;
         let misses = 0;
         do {
             await new Promise(r => setTimeout(r, 1500));
+            if (stopped()) return;
             try {
                 view = await adminJson(`/api/admin/question-types/drafts/${job}`);
                 misses = 0;
             } catch (e) {
                 if (++misses >= 4) throw e; // a short break in the connection is no problem
             }
+            if (stopped()) return;
             if (view) say(view.step || 'Working');
         } while (!view || view.status === 'working');
         if (view.status === 'failed') throw new Error(view.error);
         aiJob = job;
         aiView = view;
     } catch (e) {
-        document.getElementById('aiDraft').innerHTML = `<p class="message" role="alert">${escapeHtml(e.message)}</p>`
-            + (aiView ? '<button onclick="renderDraft()">Back to the last draft</button>' : '');
-        document.getElementById('aiDraft').hidden = false;
+        if (stopped()) return;
+        // Back to where the person was, with everything they wrote
+        makerError(e.message);
+        if (aiView) {
+            renderDraft();
+            field('aiChangeText').value = body.request;
+        } else {
+            showMaker('form');
+        }
         return;
-    } finally {
-        progress.hidden = true;
-        start.disabled = false;
     }
+    makerError('');
     renderDraft();
 }
 
@@ -312,7 +354,7 @@ function renderDraft() {
     const el = document.getElementById('aiDraft');
     el.innerHTML = `
         <div class="paper-head">
-            <div><h2>${escapeHtml(type.name)}</h2>
+            <div><h3>${escapeHtml(type.name)}</h3>
                 <p class="hint">${escapeHtml(type.description)} Levels: ${type.difficulties.map(escapeHtml).join(', ')}.</p></div>
             <div class="subtabs">${Object.entries(AI_LANGUAGES).map(([lang, name]) =>
                 `<button class="subtab ${lang === aiLang ? 'active' : ''}" onclick="aiLang = '${lang}'; renderDraft()">${name}</button>`).join('')}</div>
@@ -323,7 +365,7 @@ function renderDraft() {
             <li>A second AI solved ${solved} questions from the wording alone and got the same answers.</li>`}
             ${notes.map(n => `<li><strong>Look at this:</strong> ${escapeHtml(n)}</li>`).join('')}
         </ul>
-        ${info ? `<h3>${escapeHtml(info.title[aiLang])}</h3>${info.explanation[aiLang].map(p => `<p>${escapeHtml(p)}</p>`).join('')}` : ''}
+        ${info && info.explanation[aiLang].length ? `<h3>${escapeHtml(info.title[aiLang])}</h3>${info.explanation[aiLang].map(p => `<p>${escapeHtml(p)}</p>`).join('')}` : ''}
         ${examples.map((e, i) => questionHtml(e[aiLang], i + 1, {
             showAnswer: true,
             under: `<p class="working">${e.working.map(w => `<span>${escapeHtml(w)}</span>`).join(' ')}</p>`,
@@ -336,11 +378,11 @@ function renderDraft() {
         </div>
         <p class="hint" ${own ? 'hidden' : ''}>Read the examples in every language before you approve. Someone who reads Hindi and Marathi well should check those two.</p>
         <div class="actions end">
-            <button onclick="aiDiscard()">Discard</button>
+            <button onclick="aiDiscard()">Back</button>
             ${own ? '' : '<button onclick="aiChange()">Change it</button>'}
-            <button class="primary" id="aiApproveBtn" onclick="aiApprove()">Approve and use in papers</button>
+            <button class="primary" id="aiApproveBtn" onclick="aiApprove()">Approve and add to blueprint</button>
         </div>`;
-    el.hidden = false;
+    showMaker('draft');
 }
 
 async function aiMoreExamples() {
@@ -354,23 +396,26 @@ async function aiMoreExamples() {
     }
 }
 
+/** Back to the form, to change what was written there. */
 function aiDiscard() {
     aiJob = aiView = null;
-    document.getElementById('aiDraft').hidden = true;
+    makerError('');
+    showMaker('form');
 }
 
 async function aiApprove() {
     document.getElementById('aiApproveBtn').disabled = true;
     try {
         const saved = await adminJson(`/api/admin/question-types/drafts/${aiJob}/approve`, { method: 'POST' });
-        aiDiscard();
-        for (const id of ['aiRequest', 'aiLogic', 'aiAnswer', 'patternExample']) document.getElementById(id).value = '';
-        resetPattern();
+        aiView = null;
+        closeMaker();
         await loadServerData();
-        renderTypes();
-        toast(`"${saved.name}" is ready. Add it to a school's blueprint to use it.`);
+        useNewType(saved, making.row);
+        toast(`"${saved.name}" is in the blueprint. Press Save to keep the blueprint.`);
     } catch (e) {
         document.getElementById('aiApproveBtn').disabled = false;
-        toast(e.message, 'error');
+        makerError(e.message);
     }
 }
+
+field('makerDialog').addEventListener('cancel', e => { e.preventDefault(); closeMaker(); });

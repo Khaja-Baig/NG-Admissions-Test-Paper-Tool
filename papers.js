@@ -215,17 +215,6 @@ function selectSet(index) {
     renderPaper();
 }
 
-/** New names and numbers for one question in the set on screen. */
-function newNumbers(index) {
-    const paper = activePaper();
-    const set = paper.sets[activeSetIndex];
-    whileBusy(async () => {
-        const others = paper.sets.flatMap(s => s.questions);
-        [set.questions[index]] = await varyQuestions([set.questions[index]], others);
-        await savePaper(paper);
-    });
-}
-
 /** Saves a change to the questions of every set, and offers to take it back. */
 async function changeAllSets(message, change) {
     const paper = activePaper();
@@ -373,8 +362,7 @@ function renderPaper() {
             under: working + problem,
             after: `<div class="pq-actions">
                 <span class="level ${escapeHtml(q.difficulty)}">${q.from ? `from ${escapeHtml(q.from)} · ` : ''}${escapeHtml(q.difficulty)}</span>
-                <button class="quiet" onclick="newNumbers(${i})" title="New names and numbers, only in Set ${set.name}">New numbers</button>
-                <button class="quiet" onclick="editNumbers(${i})" title="Type your own numbers, only in Set ${set.name}">Edit</button>
+                <button class="quiet" onclick="editNumbers(${i})" title="Random or your own numbers, only in Set ${set.name}">Change numbers</button>
                 <button class="quiet" onclick="openPicker(${i})" title="Another question type, in every set">Swap</button>
                 <button class="quiet" onclick="removeQuestion(${i})" title="Remove from every set">Remove</button>
             </div>`

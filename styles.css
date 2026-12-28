@@ -80,6 +80,27 @@ input:not([type="checkbox"]), select, textarea {
     font: inherit;
 }
 textarea { resize: vertical; }
+select {
+    appearance: none;
+    padding-right: 2.2rem !important;
+    background: var(--card) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%236b6459' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m1.5 1.5 4.5 4.5 4.5-4.5'/%3E%3C/svg%3E") no-repeat right 0.8rem center;
+    text-overflow: ellipsis;
+    cursor: pointer;
+}
+select:hover { border-color: var(--muted); }
+
+/* ---- The list of a dropdown ---- */
+.menu { position: fixed; inset: auto; display: flex; flex-direction: column; width: max-content; max-width: calc(100vw - 1rem); margin: 0; padding: 0.35rem; border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--ink); box-shadow: 0 10px 30px rgba(40, 32, 20, .18); font-weight: 400; animation: menu .12s ease-out; }
+@keyframes menu { from { opacity: 0; transform: translateY(-4px); } }
+.menu input { flex: none; margin-bottom: 0.35rem; }
+#menuList { overflow-y: auto; min-height: 0; outline: none; }
+.menu [role=option] { position: relative; padding: 0.45rem 0.8rem 0.45rem 2rem; border-radius: 8px; cursor: pointer; }
+.menu [role=option]:hover { background: var(--soft); }
+.menu [role=option].at { background: var(--accent-soft); color: var(--accent-dark); }
+.menu [aria-selected=true] { font-weight: 600; }
+.menu [aria-selected=true]::before { content: "✓"; position: absolute; left: 0.75rem; }
+.menu .create { position: sticky; bottom: 0; margin-top: 0.35rem; padding-left: 0.8rem; background: var(--card); color: var(--accent-dark); font-weight: 600; box-shadow: 0 -1px 0 var(--line); overflow-wrap: anywhere; }
+.menu .hint { padding: 0.45rem 0.8rem; }
 .field + button.primary:not(.wide), .row + button { margin-top: 0.9rem; }
 ::placeholder { color: #727b8c; opacity: 1; }
 input:disabled { background: var(--soft); color: var(--muted); }
@@ -211,6 +232,12 @@ input.title-input:hover { border-color: var(--line); }
 .answer.right { border-color: #7fb98d; background: var(--good-soft); }
 .answer.yours { border-color: #dba45c; background: #fff6db; }
 .verdict { font-weight: 500; }
+.proof { margin-top: 0.9rem; padding: 0.75rem 1rem; border-radius: 10px; background: var(--good-soft); color: var(--good); }
+.proof.bad { background: #fff6db; color: #5c4300; }
+.proof ul { margin: 0.35rem 0; padding: 0; list-style: none; }
+.proof li { padding-left: 1.5rem; text-indent: -1.5rem; color: var(--ink); }
+.proof li::before { display: inline-block; width: 1.5rem; text-indent: 0; font-weight: 700; content: "✓"; color: var(--good); }
+.proof li.no::before { content: "✕"; color: var(--bad); }
 .verdict.good { color: var(--good); }
 .result { padding: 1.5rem 0 0.5rem; text-align: center; }
 .result b { font-size: 2.2rem; line-height: 1.2; }
@@ -250,7 +277,7 @@ input.title-input:hover { border-color: var(--line); }
 .limits > div { display: flex; align-items: center; gap: 0.5rem; }
 .limits span { flex: 1; font-size: 0.95rem; }
 .limits input:not([type="checkbox"]) { width: 4.8rem; padding: 0.25rem 0.4rem; }
-.limits select { width: 7rem; padding: 0.25rem 0.4rem; }
+.limits select { width: 9rem; padding: 0.25rem 0.4rem; }
 
 /* ---- A question, wherever it is shown ---- */
 .concept-heading { margin-top: 1.75rem; }
@@ -279,7 +306,9 @@ input.title-input:hover { border-color: var(--line); }
 
 .admin-concept-block { margin: 0.75rem 0; padding: 0.9rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--soft); }
 .admin-concept-block-header { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.6rem; }
-.admin-concept-block-header select { font-weight: 600; }
+.admin-concept-block-header h4 { flex: 1; min-width: 0; margin: 0; font-size: 1.05rem; }
+.only { align-self: center; padding-left: 0.75rem; }
+.only .level { font-size: 0.9rem; }
 .concept-total { flex: none; min-width: 6.5rem; text-align: right; color: var(--muted); font-size: 0.9rem; }
 .admin-slot-row { display: grid; grid-template-columns: minmax(0, 1fr) 8rem 5rem auto; gap: 0.5rem; margin-bottom: 0.5rem; }
 .icon { flex: none; padding: 0.3rem 0.65rem; }
@@ -389,11 +418,13 @@ input[type="radio"] { width: 1.1rem; height: 1.1rem; margin: 0; accent-color: va
     .set-btn { min-width: 2.2rem; padding-inline: 0.4rem; }
     .working span { white-space: normal; }
     .admin-concept-block-header { flex-wrap: wrap; }
-    .admin-concept-block-header select { flex: 1 1 100%; }
+    .admin-concept-block-header h4 { flex: 1 1 100%; }
     .concept-total { margin-right: auto; text-align: left; }
     .admin-slot-row { grid-template-columns: minmax(0, 1fr) 5rem auto; }
     .admin-slot-row select:first-child { grid-column: 1 / -1; }
 }
 @media (prefers-reduced-motion: reduce) { .progress::before { animation-duration: 3s; } .picker, .set-btn.deal { animation: none !important; } * { transition: none !important; } }
 
+#makerDialog .field .row { gap: 0.5rem; }
+#makerDialog .limits { margin-bottom: 0; }
 #aiDraft > button.small { margin: 0.75rem 0; }

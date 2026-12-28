@@ -115,7 +115,7 @@ app.use((req, res, next) => {
 
 // ── Static files (serve the browser app) ────────────────────────────────────
 // Only these files: the folder also holds server code and may hold private keys
-const BROWSER_FILES = ['app.html', 'styles.css', 'script.js', 'papers.js', 'sets.js', 'picker.js', 'trust.js', 'blueprint.js', 'types.js', 'print.js'];
+const BROWSER_FILES = ['app.html', 'styles.css', 'script.js', 'papers.js', 'sets.js', 'menu.js', 'picker.js', 'trust.js', 'blueprint.js', 'types.js', 'print.js'];
 app.get(BROWSER_FILES.map(f => `/${f}`), (req, res) => {
     res.sendFile(path.join(__dirname, '..', path.basename(req.path)));
 });
@@ -697,11 +697,26 @@ app.put('/api/admin/concept-labels', verifyAdmin, async (req, res) => {
 
 // ---------- Question types made with Claude ----------------------------------
 
+/** The key of a concept, for one that exists or a new name. */
+function readConcept(concept) {
+    if (badText(concept, 60) || !/^[\p{L}\p{N} ,&'()-]+$/u.test(concept)) {
+        throw new Error('Choose a concept, or give a new one a short name of letters and numbers.');
+    }
+    const title = concept.trim().replace(/\s+/g, ' ');
+    const key = title.toLowerCase();
+    return { concept: key, title, isNewConcept: !listTypes().some(t => t.concept === key) };
+}
+
+function readName(name = '') {
+    if (typeof name !== 'string' || name.length > 80) throw new Error('Keep the name under 80 letters.');
+    return name.trim();
+}
+
 const badText = (text, max) => typeof text !== 'string' || !text.trim() || text.length > max;
 
 /**
  * POST /api/admin/question-types/drafts
- * Body: { request, concept, logic?, rightAnswer? } to start, or { request, from } to change a draft.
+ * Body: { request, concept, name?, logic?, rightAnswer? } to start, or { request, from } to change a draft.
  * "concept" is a concept key or the name of a new concept.
  */
 app.post('/api/admin/question-types/drafts', verifyAdmin, aiLimiter, (req, res) => {
@@ -713,13 +728,14 @@ app.post('/api/admin/question-types/drafts', verifyAdmin, aiLimiter, (req, res) 
     if (typeof logic !== 'string' || logic.length > 2000 || typeof rightAnswer !== 'string' || rightAnswer.length > 100) {
         return res.status(400).json({ error: 'Keep the logic under 2000 letters and the answer under 100.' });
     }
-    if (!from && (badText(concept, 60) || !/^[\p{L}\p{N} ,&'()-]+$/u.test(concept))) {
-        return res.status(400).json({ error: 'Choose a concept, or give a new one a short name.' });
+    let what;
+    try {
+        what = from ? {} : { ...readConcept(concept), name: readName(req.body.name) };
+    } catch (err) {
+        return res.status(400).json({ error: err.message });
     }
     try {
-        const key = from ? undefined : concept.trim().toLowerCase().replace(/\s+/g, ' ');
-        const isNewConcept = !listTypes().some(t => t.concept === key);
-        res.status(202).json({ job: typeJobs.start({ request: request.trim(), concept: key, isNewConcept, from, logic: logic.trim(), rightAnswer: rightAnswer.trim() }) });
+        res.status(202).json({ job: typeJobs.start({ ...what, request: request.trim(), from, logic: logic.trim(), rightAnswer: rightAnswer.trim() }) });
     } catch (err) {
         res.status(409).json({ error: err.message });
     }
@@ -740,14 +756,13 @@ app.post('/api/admin/patterns/find', verifyAdmin, (req, res) => {
 
 /**
  * POST /api/admin/patterns
- * Body: { logic: { id, ops? }, limits: { start: [1, 10] }, shown, level, name? }
+ * Body: { logic: { id, ops? }, limits: { start: [1, 10] }, shown, level, name?, concept? }
  * Makes a draft question type from a logic. It is approved like the ones from Claude.
  */
 app.post('/api/admin/patterns', verifyAdmin, (req, res) => {
-    const { name = '' } = req.body || {};
+    const { name, concept = 'number patterns' } = req.body || {};
     try {
-        if (typeof name !== 'string' || name.length > 80) throw new Error('Keep the name under 80 letters.');
-        res.status(201).json({ job: typeJobs.startOwn({ ...req.body, name: name.trim() }) });
+        res.status(201).json({ job: typeJobs.startOwn({ ...req.body, name: readName(name), ...readConcept(concept) }) });
     } catch (err) {
         res.status(400).json({ error: err.message });
     }

@@ -305,6 +305,15 @@ async function run() {
     r = await req('POST', `/api/rules/${ownId}/generate-batch`, { difficulty: 'hard', count: 10 });
     t('and makes questions', r.body.questions.length === 10);
     r = await req('DELETE', `/api/admin/question-types/${ownId}`);
+    for (const extra of [{ concept: '<b>' }, { concept: '' }, { concept: 5 }]) {
+        t('a bad concept name → 400', (await req('POST', PATTERNS, { logic, limits, shown: 5, level: 'hard', ...extra })).status === 400);
+    }
+    const mine = await req('POST', PATTERNS, { logic, limits, shown: 5, level: 'hard', concept: ' Logical  Reasoning ', name: 'Double and one' });
+    const added = (await req('POST', `${DRAFTS}/${mine.body.job}/approve`)).body;
+    t('own logic can start a new concept, with its own name', added.concept === 'logical reasoning' && added.name === 'Double and one');
+    t('with the title as written', (await req('GET', '/api/display-config')).body.conceptDisplayTitles['logical reasoning'] === 'Logical Reasoning');
+    t('in every language', (await req('GET', '/api/display-config')).body.translations.hi.concepts['logical reasoning'].title === 'Logical Reasoning');
+    await req('DELETE', `/api/admin/question-types/${added.id}`);
     t('and can be deleted', r.status === 200);
 
     console.log(`Admin CRUD: ${ok}/${ok + fail} passed`);

@@ -422,6 +422,7 @@ function stressType(type, count = 300) {
         const q = generate(type, { difficulty: levels[i % levels.length] });
         const { problems: found, working } = auditQuestion(type, q);
         problems.push(...found);
+        if (!i) keep('A usual question', 0, q, working);
         different.add(signatureOf(type, q));
         const answer = Object.values(q.options[q.correct]).filter(v => typeof v === 'number');
         const numbers = `${render(type, q).text} ${working}`.match(/\d+/g).map(Number);

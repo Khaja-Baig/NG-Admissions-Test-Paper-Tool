@@ -8,8 +8,9 @@ let editingSchool = null; // its code, or null for a new school
 let blueprintDraft = [];  // [{ concept, slots: [{ ruleId, difficulty, count }] }]
 
 const DIFFICULTIES = ['easy', 'medium', 'hard'];
+/** "Percentage — Marks" is only "Marks" under the heading Percentages. */
+const shortName = type => type.name.replace(/^.+? — /, '');
 const typesOf = concept => questionTypes.filter(r => r.concept === concept);
-const allConcepts = () => [...new Set([...questionTypes.map(r => r.concept), ...blueprintDraft.map(c => c.concept)])];
 
 function difficultiesOf(concept, ruleId) {
     const types = ruleId ? questionTypes.filter(r => r.id === ruleId) : typesOf(concept);
@@ -28,21 +29,22 @@ function loadBlueprint(concepts) {
 function renderBlueprint() {
     const option = (value, text, selected) =>
         `<option value="${escapeHtml(value)}" ${value === selected ? 'selected' : ''}>${escapeHtml(text)}</option>`;
-    const used = blueprintDraft.map(c => c.concept);
 
     document.getElementById('blueprintConcepts').innerHTML = blueprintDraft.map((c, i) => {
         // Types fixed in older blueprints may belong to another concept
         const own = typesOf(c.concept);
         const rows = c.slots.map((s, j) => {
             const types = own.some(t => t.id === s.ruleId) ? own : [...own, ...questionTypes.filter(t => t.id === s.ruleId)];
+            const levels = difficultiesOf(c.concept, s.ruleId);
             return `
             <div class="admin-slot-row">
-                <select aria-label="Question type" onchange="editSlot(${i}, ${j}, 'ruleId', this.value)">
-                    ${option('', 'Any question type', s.ruleId)}${types.map(t => option(t.id, t.name, s.ruleId)).join('')}
+                <select aria-label="Question type" data-create="createTypeHere" data-create-label="New question type" data-row="${i} ${j}" onchange="editSlot(${i}, ${j}, 'ruleId', this.value)">
+                    ${option('', 'Any question type', s.ruleId)}${types.map(t => option(t.id, shortName(t), s.ruleId)).join('')}
                 </select>
+                ${levels.length === 1 ? `<span class="only"><span class="level ${escapeHtml(levels[0])}">${escapeHtml(levels[0])}</span></span>` : `
                 <select aria-label="Difficulty" onchange="editSlot(${i}, ${j}, 'difficulty', this.value)">
-                    ${difficultiesOf(c.concept, s.ruleId).map(d => option(d, d, s.difficulty)).join('')}
-                </select>
+                    ${levels.map(d => option(d, d, s.difficulty)).join('')}
+                </select>`}
                 <input type="number" min="1" max="60" value="${s.count}" aria-label="Number of questions"
                     onchange="editSlot(${i}, ${j}, 'count', parseInt(this.value, 10) || 1)">
                 <button class="icon danger" aria-label="Remove row" onclick="removeSlot(${i}, ${j})">✕</button>
@@ -51,9 +53,7 @@ function renderBlueprint() {
         return `
         <div class="admin-concept-block">
             <div class="admin-concept-block-header">
-                <select aria-label="Concept" onchange="changeConcept(${i}, this.value)">
-                    ${allConcepts().filter(k => k === c.concept || !used.includes(k)).map(k => option(k, conceptTitle(k), c.concept)).join('')}
-                </select>
+                <h4 class="dot" style="${colourOf(c.concept)}">${escapeHtml(conceptTitle(c.concept))}</h4>
                 <span class="concept-total"></span>
                 <button class="icon" aria-label="Move up" ${i ? '' : 'disabled'} onclick="moveConcept(${i}, -1)">↑</button>
                 <button class="icon" aria-label="Move down" ${i < blueprintDraft.length - 1 ? '' : 'disabled'} onclick="moveConcept(${i}, 1)">↓</button>
@@ -65,7 +65,6 @@ function renderBlueprint() {
     }).join('');
 
     showTotals();
-    document.getElementById('addConceptBtn').disabled = allConcepts().every(k => used.includes(k));
 }
 
 function showTotals() {
@@ -108,16 +107,34 @@ function removeSlot(i, j) {
     blueprintEdited();
 }
 
-function addConcept() {
+/** The concepts that are not in the blueprint yet, or a new one. */
+function addConcept(button) {
     const used = blueprintDraft.map(c => c.concept);
-    const concept = allConcepts().find(k => !used.includes(k));
-    blueprintDraft.push({ concept, slots: [] });
-    addSlot(blueprintDraft.length - 1);
+    const left = [...new Set(questionTypes.map(r => r.concept))].filter(k => !used.includes(k));
+    openMenu(button, left.map(k => ({ value: k, text: conceptTitle(k) })), {
+        onPick: concept => {
+            blueprintDraft.push({ concept, slots: [] });
+            addSlot(blueprintDraft.length - 1);
+        },
+        create: { label: 'New concept', run: typed => openMaker({ typed }) }
+    });
 }
 
-function changeConcept(i, concept) {
-    blueprintDraft[i] = { concept, slots: [] };
-    addSlot(i);
+/** From the list of question types in a row: a new type in the same concept. */
+function createTypeHere(typed, select) {
+    const [i, j] = select.dataset.row.split(' ').map(Number);
+    openMaker({ concept: blueprintDraft[i].concept, typed, row: j });
+}
+
+/** Puts a type that was just made in the blueprint on screen. */
+function useNewType({ id, concept }, row) {
+    const [difficulty] = difficultiesOf(concept, id);
+    let block = blueprintDraft.find(c => c.concept === concept);
+    if (!block) blueprintDraft.push(block = { concept, slots: [] });
+    // In the row it was made from, when that one was still open
+    if (block.slots[row] && !block.slots[row].ruleId) block.slots[row] = { ...block.slots[row], ruleId: id, difficulty };
+    else block.slots.push({ ruleId: id, difficulty, count: 1 });
+    blueprintEdited();
 }
 
 function removeConcept(i) {

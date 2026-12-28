@@ -147,7 +147,7 @@
                     <h3>Blueprint: <span id="blueprintTotal"></span></h3>
                     <p class="hint">"Any question type" picks a different type each time where it can.</p>
                     <div id="blueprintConcepts"></div>
-                    <button id="addConceptBtn" onclick="addConcept()">+ Add concept</button>
+                    <button id="addConceptBtn" onclick="addConcept(this)">+ Add concept</button>
                     <div class="actions end sticky">
                         <a class="button" href="#setup">Cancel</a>
                         <button class="primary" onclick="saveSchool()">Save</button>
@@ -157,61 +157,8 @@
                 <!-- Question types -->
                 <div class="admin-part" id="setup-questions" hidden>
                     <section class="card">
-                        <div class="paper-head">
-                            <div>
-                                <h2>New question type</h2>
-                                <p class="hint">Give an example and its logic. Nothing is used in papers until you approve it.</p>
-                            </div>
-                            <div class="subtabs">
-                                <button class="subtab active" data-maker="pattern" onclick="showMaker('pattern')">Number pattern</button>
-                                <button class="subtab" data-maker="ai" onclick="showMaker('ai')">Any question, with AI</button>
-                            </div>
-                        </div>
-                        <div id="patternForm">
-                            <div class="field">
-                                <label for="patternExample">Your example</label>
-                                <input type="text" id="patternExample" inputmode="numeric" maxlength="120" autocomplete="off"
-                                    placeholder="e.g. 2, 5, 11, 23, 47" oninput="patternTyped()">
-                            </div>
-                            <div id="patternFound" aria-live="polite"></div>
-                            <button class="link" id="patternManual" onclick="chooseLogicByHand()">Or choose the logic myself</button>
-                            <div id="patternDetails" hidden></div>
-                        </div>
-                        <p id="aiMissing" class="message" hidden>To use this, the server needs a Claude API key: set ANTHROPIC_API_KEY and
-                            CLAUDE_MODEL where the tool is hosted. Everything else works without it.</p>
-                        <div id="aiForm">
-                            <div class="field">
-                                <label for="aiRequest">Example question, or a description</label>
-                                <textarea id="aiRequest" rows="3" maxlength="4000"
-                                    placeholder="e.g. A car travels 240 km in 4 hours. How far does it go in 7 hours at the same speed?"></textarea>
-                            </div>
-                            <div class="field">
-                                <label for="aiLogic">Logic: how is it solved? <span class="hint">(optional)</span></label>
-                                <textarea id="aiLogic" rows="2" maxlength="2000"
-                                    placeholder="e.g. First find the speed: distance ÷ time. Then multiply the speed by the new time."></textarea>
-                            </div>
-                            <div class="row">
-                                <div class="field grow">
-                                    <label for="aiAnswer">Right answer to your example <span class="hint">(optional)</span></label>
-                                    <input type="text" id="aiAnswer" maxlength="100" placeholder="e.g. 420 km">
-                                </div>
-                                <div class="field grow">
-                                    <label for="aiConcept">Concept</label>
-                                    <select id="aiConcept" onchange="aiConceptChanged()"></select>
-                                </div>
-                                <div class="field grow" id="aiNewConceptField" hidden>
-                                    <label for="aiNewConcept">Name of the new concept</label>
-                                    <input type="text" id="aiNewConcept" maxlength="60" placeholder="e.g. Ratio and proportion">
-                                </div>
-                            </div>
-                            <button class="primary" id="aiStart" onclick="aiCreate()">Create question type</button>
-                        </div>
-                        <div id="aiProgress" class="progress" role="status" hidden></div>
-                        <div id="aiDraft" hidden></div>
-                    </section>
-                    <section class="card">
-                        <h2>All question types</h2>
-                        <p class="hint">Open a concept to see examples, or to change the title and explanation printed on the paper.</p>
+                        <h2>Question types</h2>
+                        <p class="hint">Everything a paper can use. Open a concept to see and test its questions. To make a new one, open the <a href="#setup">blueprint of a school</a>.</p>
                         <div id="typeList"></div>
                     </section>
                 </div>
@@ -260,6 +207,7 @@
         <div class="limits" id="numbersFields"></div>
         <div class="type-example" id="numbersPreview" aria-live="polite"></div>
         <div class="actions end">
+            <button id="numbersRandom" onclick="randomNumbers()">Random numbers</button>
             <button id="numbersClose" onclick="closeDialog('numbersDialog')">Cancel</button>
             <button class="primary" id="numbersUse" onclick="useNumbers()">Use this question</button>
         </div>
@@ -272,6 +220,44 @@
             <button id="stressTry">Try my own numbers</button>
             <button class="primary" onclick="closeDialog('stressDialog')">Close</button>
         </div>
+    </dialog>
+
+    <!-- A new concept or question type, from a blueprint -->
+    <dialog class="picker wide" id="makerDialog" aria-labelledby="makerTitle">
+        <div class="dialog-head"><h2 id="makerTitle"></h2><button class="quiet" onclick="closeMaker()">Close</button></div>
+        <p class="message" id="makerError" role="alert" hidden></p>
+        <div id="makerForm">
+            <div class="field" id="makerConceptField">
+                <label for="makerConcept">Name of the concept</label>
+                <input type="text" id="makerConcept" maxlength="60" autocomplete="off" placeholder="e.g. Speed and distance">
+            </div>
+            <div class="field">
+                <label for="aiRequest">Example question</label>
+                <textarea id="aiRequest" rows="3" maxlength="4000" oninput="exampleTyped()"></textarea>
+            </div>
+            <div id="patternFound" aria-live="polite"></div>
+            <button class="link" id="patternManual" onclick="chooseLogicByHand()">Or choose the logic myself</button>
+            <div id="patternDetails" hidden></div>
+            <p id="aiMissing" class="message">Questions with words need AI, and it is not connected yet: the server needs a Claude API key.
+                Number patterns, such as 2, 5, 11, 23, work without it.</p>
+            <div id="aiParts">
+                <div class="field">
+                    <label for="aiLogic">How is it solved? <span class="hint">(optional, in your own words)</span></label>
+                    <textarea id="aiLogic" rows="2" maxlength="2000" placeholder="e.g. First find the speed: distance ÷ time. Then multiply it by the new time."></textarea>
+                </div>
+                <div class="field">
+                    <label for="aiAnswer">Right answer to your example <span class="hint">(optional, the tool compares it with its own)</span></label>
+                    <input type="text" id="aiAnswer" maxlength="100" autocomplete="off" placeholder="e.g. 420 km">
+                </div>
+            </div>
+            <div class="field">
+                <label for="makerName">Name of this question type <span class="hint">(optional, you see it in the lists)</span></label>
+                <input type="text" id="makerName" maxlength="80" autocomplete="off" placeholder="e.g. Same speed, new time">
+            </div>
+            <div class="actions end"><button class="primary" id="makerGo" onclick="makerGo()">Show me questions</button></div>
+        </div>
+        <div id="aiProgress" class="progress" role="status" hidden></div>
+        <div id="aiDraft" hidden></div>
     </dialog>
 
     <!-- Add or swap a question -->
@@ -346,6 +332,7 @@
     <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
 
     <script src="script.js"></script>
+    <script src="menu.js"></script>
     <script src="papers.js"></script>
     <script src="sets.js"></script>
     <script src="picker.js"></script>

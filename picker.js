@@ -27,7 +27,7 @@ function openPicker(replace = null) {
 function pickConceptChanged(current = null) {
     const concept = document.getElementById('pickConcept').value;
     const choices = LEVELS.flatMap(level => questionTypes
-        .filter(t => t.concept === concept && t.difficulties.includes(level)).map(t => ({ level, id: t.id, name: t.name })));
+        .filter(t => t.concept === concept && t.difficulties.includes(level)).map(t => ({ level, id: t.id, name: shortName(t) })));
     const select = document.getElementById('pickType');
     select.innerHTML = choices.map(c =>
         `<option value="${c.id}|${c.level}">${c.level[0].toUpperCase() + c.level.slice(1)}: ${escapeHtml(c.name)}</option>`).join('');

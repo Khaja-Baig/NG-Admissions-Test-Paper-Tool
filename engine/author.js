@@ -330,7 +330,12 @@ async function createType({ request, concept, isNewConcept, logic = '', rightAns
 
 /** A question type from a person's own number pattern logic, checked like the others. */
 function createPattern(input) {
-    const type = { ...makeType(input), concept: 'number patterns', logic: { id: input.logic.id, ops: input.logic.ops || null } };
+    const type = { ...makeType(input), concept: input.concept || 'number patterns', logic: { id: input.logic.id, ops: input.logic.ops || null } };
+    if (input.isNewConcept) {
+        // Its title is not printed without an explanation, so it needs no translation
+        const { title } = input;
+        type.conceptInfo = { title: { en: title, hi: title, mr: title }, explanation: { en: [], hi: [], mr: [] } };
+    }
     type.id = idFrom(type.name);
     const [problem] = checkDraft(type);
     const few = /only (\d+) different questions/.exec(problem);

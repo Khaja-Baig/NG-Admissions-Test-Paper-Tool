@@ -16,7 +16,7 @@ function clearOld() {
 }
 
 /** @param {string} [from]  id of the job whose draft should change */
-function start({ request, concept, isNewConcept, from, logic, rightAnswer }) {
+function start({ request, concept, isNewConcept, from, name, logic, rightAnswer }) {
     clearOld();
     if ([...jobs.values()].filter(j => j.status === 'working').length >= MAX_RUNNING) {
         throw new Error('Other question types are being made right now. Try again in a minute.');
@@ -27,12 +27,15 @@ function start({ request, concept, isNewConcept, from, logic, rightAnswer }) {
     const id = randomUUID();
     const input = earlier
         ? { ...earlier.input, rightAnswer: '', request, messages: earlier.draft.messages }
-        : { request, concept, isNewConcept, logic, rightAnswer };
+        : { request, concept, isNewConcept, name, logic, rightAnswer };
     const job = { input, status: 'working', step: 'Starting', startedAt: Date.now() };
     jobs.set(id, job);
 
     createType(input, claude.ask, step => { job.step = step; })
-        .then(draft => { Object.assign(job, { status: 'done', draft }); })
+        .then(draft => {
+            if (input.name) draft.type.name = input.name;
+            Object.assign(job, { status: 'done', draft });
+        })
         .catch(err => {
             logger.warn('Question type not made: %s', err.message);
             Object.assign(job, { status: 'failed', error: err.message });
