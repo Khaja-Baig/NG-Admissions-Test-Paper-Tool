@@ -12,6 +12,8 @@
 //   GET  /api/rules/:id                 — single rule metadata
 //   POST /api/rules/:id/generate        — generate a question  { difficulty? }
 //   POST /api/rules/:id/generate-batch  — generate N questions { difficulty, count }
+//   POST /api/rules/:id/try             — a person's own numbers  { difficulty, values?, chosen? }
+//   POST /api/rules/:id/stress          — 300 questions, checked, with the extremes
 //   GET  /api/schools                   — list all schools with labels
 //   GET  /api/schools/:id/config        — full concept/slot config for a school
 //   GET  /api/schools/:id/slots         — flat slot array (paper blueprint)
@@ -35,7 +37,7 @@ const logger = require('./logger');
 
 // --- Question engine ---
 const { getType, listTypes, isAdded, listAdded, setAdded } = require('../engine/registry');
-const { generate, signatureOf } = require('../engine');
+const { generate, signatureOf, tryValues, stressType } = require('../engine');
 const { checkBlueprint, planOf, present, makeSets, varySet, mixSets, auditPaper, translateSet, canVary, MAX_QUESTIONS, MAX_SETS } = require('../engine/papers');
 const translations = require('../data/translations.json');
 const { findLogic, listLogics } = require('../engine/patterns');
@@ -113,7 +115,7 @@ app.use((req, res, next) => {
 
 // ── Static files (serve the browser app) ────────────────────────────────────
 // Only these files: the folder also holds server code and may hold private keys
-const BROWSER_FILES = ['app.html', 'styles.css', 'script.js', 'papers.js', 'sets.js', 'picker.js', 'blueprint.js', 'types.js', 'print.js'];
+const BROWSER_FILES = ['app.html', 'styles.css', 'script.js', 'papers.js', 'sets.js', 'picker.js', 'trust.js', 'blueprint.js', 'types.js', 'print.js'];
 app.get(BROWSER_FILES.map(f => `/${f}`), (req, res) => {
     res.sendFile(path.join(__dirname, '..', path.basename(req.path)));
 });
@@ -328,6 +330,42 @@ app.post('/api/rules/:id/generate-batch', generateLimiter, (req, res) => {
         generated: questions.length,
         questions
     });
+});
+
+/**
+ * POST /api/rules/:id/try
+ * Body: { difficulty, context?, values?, chosen? }
+ * The question with a person's own numbers: its answer, how it is solved, and whether
+ * a paper can use it. Without "values" it starts from a new question.
+ */
+app.post('/api/rules/:id/try', generateLimiter, (req, res) => {
+    const type = getType(req.params.id);
+    if (!type) return res.status(404).json({ error: 'This question type is not here any more' });
+    const { difficulty, context, values, chosen } = req.body || {};
+    const isObject = v => v !== null && typeof v === 'object' && !Array.isArray(v);
+    if (typeof difficulty !== 'string' || !Object.hasOwn(type.difficulties, difficulty)
+        || (values !== undefined && !(isObject(values) && Number.isInteger(context) && type.contexts[context]))
+        || (chosen !== undefined && !isObject(chosen))) {
+        return res.status(400).json({ error: 'These numbers cannot be tried' });
+    }
+    try {
+        const { question, ...result } = tryValues(type, { difficulty, context, values, chosen });
+        res.json({ ...result, usable: Boolean(question) && !result.problems.length, question: question && present(type, question) });
+    } catch (err) {
+        res.status(400).json({ error: err.message });
+    }
+});
+
+/** POST /api/rules/:id/stress: makes and checks 300 questions, and returns the extremes. */
+app.post('/api/rules/:id/stress', generateLimiter, (req, res) => {
+    const type = getType(req.params.id);
+    if (!type) return res.status(404).json({ error: 'This question type is not here any more' });
+    try {
+        const result = stressType(type);
+        res.json({ ...result, extremes: result.extremes.map(x => ({ label: x.label, working: x.working, question: present(type, x.question) })) });
+    } catch (err) {
+        res.status(400).json({ error: err.message });
+    }
 });
 
 // ---------- Schools ---------------------------------------------------------

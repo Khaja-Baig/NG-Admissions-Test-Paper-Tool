@@ -198,6 +198,18 @@ async function runAll() {
     for (const sets of [undefined, [], [null], [{ questions: [] }], [{ questions: [{}] }]]) {
         check('Bad check request → 400', (await apiPost('/api/papers/check', { sets })).status === 400);
     }
+    const own = await apiPost('/api/rules/si_find_amount/try', { difficulty: r => r, chosen: {} });
+    check('Own numbers without a level → 400', own.status === 400);
+    const level = (await apiGet('/api/rules')).data.rules.find(r => r.id === 'si_find_amount').difficulties[0];
+    const tried = await apiPost('/api/rules/si_find_amount/try', { difficulty: level, chosen: { principal: 5000, rate: 10, time: 2 } });
+    check('Own numbers → the right answer', tried.status === 200 && tried.data.usable && tried.data.answer.includes('6000') && tried.data.question.displayOptions.length === 4);
+    for (const extra of [{ values: [] }, { values: {}, context: 99 }, { chosen: [1] }, { chosen: { principal: 'x' } }, { values: {}, context: 0 }]) {
+        check('Bad own numbers → 400', (await apiPost('/api/rules/si_find_amount/try', { difficulty: level, ...extra })).status === 400);
+    }
+    const stress = await apiPost('/api/rules/si_find_amount/stress', {});
+    check('300 questions → no problem, with extremes', stress.data.made === 300 && !stress.data.problems.length && stress.data.extremes[0].question.displayOptions.length === 4);
+    for (const what of ['try', 'stress']) check(`Unknown type, ${what} → 404`, (await apiPost(`/api/rules/__proto__/${what}`, {})).status === 404);
+
     const big = await apiPost('/api/papers/generate', { school: 'SOB', sets: 26 });
     const bigCheck = await apiPost('/api/papers/check', { sets: forCheck(big.data.sets) });
     check('26 sets: made and checked, no problem', big.data.sets[25].name === 'Z' && bigCheck.data.sets.flat().every(q => !q.problems.length));

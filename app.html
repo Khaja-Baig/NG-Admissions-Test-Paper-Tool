@@ -248,6 +248,32 @@
         </div>
     </dialog>
 
+    <!-- Ways to see that the questions are right -->
+    <dialog class="picker" id="testDialog" aria-labelledby="testTitle">
+        <div class="dialog-head"><h2 id="testTitle">Test it yourself</h2><button class="quiet" onclick="closeDialog('testDialog')">Close</button></div>
+        <div id="testBody"></div>
+    </dialog>
+
+    <dialog class="picker" id="numbersDialog" aria-labelledby="numbersTitle">
+        <h2 id="numbersTitle"></h2>
+        <p class="hint" id="numbersHint"></p>
+        <div class="limits" id="numbersFields"></div>
+        <div class="type-example" id="numbersPreview" aria-live="polite"></div>
+        <div class="actions end">
+            <button id="numbersClose" onclick="closeDialog('numbersDialog')">Cancel</button>
+            <button class="primary" id="numbersUse" onclick="useNumbers()">Use this question</button>
+        </div>
+    </dialog>
+
+    <dialog class="picker wide" id="stressDialog" aria-labelledby="stressTitle">
+        <h2 id="stressTitle"></h2>
+        <div id="stressBody"></div>
+        <div class="actions end">
+            <button id="stressTry">Try my own numbers</button>
+            <button class="primary" onclick="closeDialog('stressDialog')">Close</button>
+        </div>
+    </dialog>
+
     <!-- Add or swap a question -->
     <dialog class="picker" id="picker" aria-labelledby="pickerTitle">
         <h2 id="pickerTitle"></h2>
@@ -281,11 +307,12 @@
         </div>
         <div class="print-body">
             <details class="print-options" id="printOptions">
-                <summary>Sets, languages, answer key</summary>
+                <summary>Sets, languages, answers</summary>
                 <fieldset>
                     <legend>Print</legend>
                     <label class="inline"><input type="radio" name="printWhat" value="papers" checked onchange="refreshPrintView()"> Question papers</label>
                     <label class="inline"><input type="radio" name="printWhat" value="key" onchange="refreshPrintView()"> Answer key</label>
+                    <label class="inline"><input type="radio" name="printWhat" value="solutions" onchange="refreshPrintView()"> Solutions, step by step</label>
                 </fieldset>
                 <fieldset>
                     <legend>Sets</legend>
@@ -299,6 +326,8 @@
                     <legend>Heading</legend>
                     <input type="text" id="pdfInstitution" maxlength="80" aria-label="Institution" onchange="savePdfSettings()">
                     <input type="text" id="pdfExamTitle" maxlength="80" aria-label="Name of the exam" onchange="savePdfSettings()">
+                    <input type="text" id="pdfExtra" maxlength="80" aria-label="Another line, such as time and marks" placeholder="e.g. Time: 60 minutes, Marks: 16" onchange="savePdfSettings()">
+                    <label class="inline"><input type="checkbox" id="pdfStudent" onchange="savePdfSettings()"> Space for name and roll number</label>
                 </fieldset>
                 <fieldset id="twoSidedField">
                     <legend>Paper</legend>
@@ -320,6 +349,7 @@
     <script src="papers.js"></script>
     <script src="sets.js"></script>
     <script src="picker.js"></script>
+    <script src="trust.js"></script>
     <script src="blueprint.js"></script>
     <script src="types.js"></script>
     <script src="print.js"></script>

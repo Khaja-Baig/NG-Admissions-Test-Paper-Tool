@@ -67,6 +67,7 @@ function makeNewSets() {
         activeSetIndex = paper.sets.indexOf(added[0]);
         await savePaper(paper);
         dealSets = names;
+        comparing = false;
         toast(setKind === 'mix' ? `Set ${inWords(names)} mixed from Sets ${inWords(sources)}` : `Set ${inWords(names)} ready, with all new questions`, 'success',
             () => putSetsBack(paper, before));
     });
@@ -156,13 +157,13 @@ function renderCheck(paper) {
             <ul><li>${plural(total, 'question')}, none repeated${paper.sets.some(s => s.mix) ? ' (mixed sets reuse them on purpose)' : ''}</li>
             <li>Every answer worked out in two ways, with the same result</li>
             <li>Whole numbers only: no fraction or decimal, also while solving</li>
-            <li>Four different options each, and only one of them is right</li></ul></details>`;
+            <li>Four different options each, and only one of them is right</li></ul></details>
+            <button class="small" id="testBtn" onclick="openTest()">Test it yourself</button>`;
     }
 }
 
 function showQuestion(set, index) {
-    activeSetIndex = set;
-    renderPaper();
+    selectSet(set);
     document.querySelectorAll('#paperQuestions .pq')[index].scrollIntoView({ block: 'center' });
 }
 

@@ -30,7 +30,7 @@
     "difficulties": { "medium": {} },
     "variables": {
       "principal": { "int": [1000, 8000], "step": 10 },
-      "rate": { "int": [5, 25] },
+      "rate": { "int": [4, 15] },
       "time": { "int": [2, 4] }
     },
     "derive": { "amount": "principal + principal * rate * time / 100" },
@@ -52,7 +52,7 @@
     "variables": {
       "name": { "pool": "names" },
       "principal": { "int": [500, 9000], "step": 50 },
-      "rate": { "int": [5, 25] },
+      "rate": { "int": [4, 15] },
       "time": { "int": [2, 4] }
     },
     "derive": { "interest": "principal * rate * time / 100" },
@@ -73,7 +73,7 @@
     "difficulties": { "hard": {} },
     "variables": {
       "principal": { "int": [200, 5000], "step": 10 },
-      "rate": { "int": [5, 30] }
+      "rate": { "int": [4, 20] }
     },
     "derive": { "time": "1", "interest": "principal * rate / 100" },
     "conditions": ["isInt(interest)"],

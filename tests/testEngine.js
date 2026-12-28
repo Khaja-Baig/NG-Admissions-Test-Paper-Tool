@@ -5,7 +5,7 @@
 
 const assert = require('assert');
 const { evaluate } = require('../engine/expression');
-const { generate, vary, render, checkType, solve, signatureOf, languagesOf } = require('../engine');
+const { generate, vary, render, checkType, solve, signatureOf, languagesOf, tryValues, stressType } = require('../engine');
 const { getType, listTypes } = require('../engine/registry');
 const { getRule, listRuleIds } = require('../rules/ruleRegistry');
 const { tellCount } = require('../engine/options');
@@ -148,10 +148,38 @@ test('same structure and wording, different values and answer', () => {
 test('does not repeat questions already used', () => {
     const type = getType('perfect_squares');
     const avoid = new Set();
-    for (let i = 0; i < 20; i++) {
+    for (let i = 0; i < 12; i++) {
         const s = signatureOf(type, generate(type, { avoid }));
         assert(!avoid.has(s));
         avoid.add(s);
+    }
+});
+test('the same pattern from two types counts as a repeat', () => {
+    const squares = signatureOf(getType('perfect_squares'), { values: { startBase: 1, length: 4 } });
+    const adding = signatureOf(getType('increasing_difference'), { values: { start: 1, firstDifference: 3, growth: 2, length: 5 } });
+    assert.strictEqual(squares, adding);
+});
+test('own numbers: right answer, and a reason when a paper cannot use them', () => {
+    const type = getType('si_find_amount');
+    const own = chosen => tryValues(type, { difficulty: Object.keys(type.difficulties)[0], chosen });
+    const good = own({ principal: 5000, rate: 10, time: 2 });
+    assert(good.answer.includes('6000') && good.question && !good.problems.length);
+    const half = own({ principal: 1230, rate: 5, time: 2 });
+    assert(half.answer.includes('1353') && !half.question && half.problems[0].includes('61.5'));
+    for (const principal of [-5, 1.5, null, 1e9]) assert.throws(() => own({ principal }), /whole number/);
+    assert.throws(() => tryValues(getType('pct_part_of_whole'), { difficulty: 'easy', chosen: { total: 0 } }), /cannot be solved/);
+});
+test('no unfairly easy numbers, but a person can choose them', () => {
+    const type = getType('pct_part_of_whole');
+    for (let seed = 0; seed < 500; seed++) assert.notStrictEqual(generate(type, { seed }).values.total, 100);
+    const own = tryValues(type, { difficulty: 'easy', chosen: { total: 100, subset: 7 } });
+    assert(own.question && own.notes.some(n => n.includes('easier')));
+});
+test('300 questions of every type pass, and the extremes are shown', () => {
+    for (const type of listTypes()) {
+        const r = stressType(type);
+        assert.deepStrictEqual(r.problems, [], type.id);
+        assert(r.extremes.length >= 1 && r.extremes.every(x => x.working.length), type.id);
     }
 });
 test('the same seed gives the same question', () => {

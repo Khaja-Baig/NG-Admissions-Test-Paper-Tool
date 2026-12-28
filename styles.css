@@ -1,6 +1,6 @@
 /* One font for English, Hindi and Marathi */
 :root {
-    color-scheme: light;
+    color-scheme: only light;
     --page: #f8f6f2;
     --card: #ffffff;
     --soft: #f6f3ee;
@@ -198,6 +198,31 @@ input.title-input:hover { border-color: var(--line); }
 .working { display: flex; flex-wrap: wrap; gap: 0.3rem 0.5rem; margin-top: 0.5rem; font-size: 0.88rem; color: var(--muted); }
 .working span { padding: 0 0.55rem; border-radius: 6px; background: var(--soft); white-space: nowrap; }
 
+/* ---- Test it yourself, own numbers, side by side ---- */
+.dialog-head { display: flex; align-items: center; justify-content: space-between; }
+.steps { display: flex; gap: 0.35rem; margin: 0.8rem 0 0.6rem; }
+.steps i { flex: 1; height: 6px; border-radius: 4px; background: var(--line); transition: background .3s; }
+.steps i.on { background: #94b58a; }
+.test-question { margin: 0.5rem 0 0.9rem; font-size: 1.1rem; white-space: pre-line; }
+.answers { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: 0.6rem; margin-bottom: 0.7rem; }
+.answer { padding: 0.65rem 0.9rem; border-width: 2px; border-color: var(--line); border-radius: 12px; text-align: left; }
+.answer b { margin-right: 0.4rem; color: var(--accent-dark); }
+.answer:disabled { opacity: 1; }
+.answer.right { border-color: #7fb98d; background: var(--good-soft); }
+.answer.yours { border-color: #dba45c; background: #fff6db; }
+.verdict { font-weight: 500; }
+.verdict.good { color: var(--good); }
+.result { padding: 1.5rem 0 0.5rem; text-align: center; }
+.result b { font-size: 2.2rem; line-height: 1.2; }
+.check { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.9rem; }
+.check > details[open], .check > ul { flex-basis: 100%; }
+#compareBtn[aria-pressed="true"] { background: var(--ink); color: #fff; }
+.type-example .working span { background: var(--card); }
+.compare { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); gap: 0.6rem; margin-top: 0.5rem; }
+.compare > div { padding: 0.6rem 0.85rem; border-radius: 10px; background: var(--soft); font-size: 0.95rem; }
+.compare p { white-space: pre-line; overflow-wrap: anywhere; }
+.compare .answer-line { margin-top: 0.3rem; color: var(--good); font-weight: 600; }
+
 /* ---- A new set ---- */
 .choices { display: grid; gap: 0.7rem; margin-top: 0.9rem; }
 .choice { display: flex; align-items: center; gap: 1.1rem; padding: 0.9rem 1.1rem; border-width: 2px; border-color: var(--line); border-radius: 12px; text-align: left; }
@@ -271,7 +296,8 @@ summary { padding: 0.75rem 0; cursor: pointer; }
 .type-row .badge { padding: 0 0.5rem; border-radius: 5px; background: var(--accent-soft); color: var(--accent-dark); font-size: 0.8rem; }
 .type-example { flex-basis: 100%; padding: 0.7rem 0.9rem; border-radius: 7px; background: var(--soft); }
 /* ---- Add or swap a question ---- */
-.picker { width: min(34rem, calc(100vw - 1.5rem)); max-height: calc(100dvh - 1.5rem); margin: auto; padding: 1.25rem; border: 0; border-radius: var(--radius); color: var(--ink); }
+.picker { width: min(34rem, calc(100vw - 1.5rem)); max-height: calc(100dvh - 1.5rem); margin: auto; padding: 1.25rem; border: 0; border-radius: var(--radius); background: var(--card); color: var(--ink); }
+.picker.wide { width: min(48rem, calc(100vw - 1.5rem)); }
 .picker[open] { animation: rise .2s; }
 @keyframes rise { from { opacity: 0; transform: translateY(12px); } }
 .picker::backdrop { background: rgba(20, 28, 45, .5); }
@@ -299,7 +325,7 @@ summary { padding: 0.75rem 0; cursor: pointer; }
     align-items: center;
     gap: 1rem;
     position: fixed;
-    right: 1.5rem;
+    left: 50%;
     bottom: 1.5rem;
     z-index: 50;
     max-width: min(26rem, calc(100vw - 3rem));
@@ -309,10 +335,11 @@ summary { padding: 0.75rem 0; cursor: pointer; }
     color: #fff;
     opacity: 0;
     visibility: hidden;
-    transform: translateY(0.5rem);
+    width: max-content;
+    transform: translate(-50%, 0.5rem);
     transition: 0.2s;
 }
-.toast.show { opacity: 1; visibility: visible; transform: none; }
+.toast.show { opacity: 1; visibility: visible; transform: translate(-50%, 0); }
 .toast.error { background: var(--bad); }
 .toast button { padding: 0.2rem 0.8rem; background: none; border-color: currentColor; color: inherit; font-weight: 600; }
 .toast button:hover { background: rgba(255, 255, 255, .15); }
@@ -332,6 +359,12 @@ input[type="radio"] { width: 1.1rem; height: 1.1rem; margin: 0; accent-color: va
 .ticks { display: flex; flex-wrap: wrap; gap: 0.45rem 1.1rem; }
 #printLangs { flex-direction: column; }
 
+@media (max-width: 860px) {
+    .pq { flex-wrap: wrap; gap: 0.3rem 0.5rem; }
+    .pq-content { flex-basis: calc(100% - 4rem); }
+    .pq-actions { flex-basis: 100%; }
+    .pq-actions .level { margin-right: auto; }
+}
 @media (max-width: 800px) {
     main { padding: 1rem 0.9rem 5rem; }
     .print-body { flex-direction: column; }
@@ -350,13 +383,9 @@ input[type="radio"] { width: 1.1rem; height: 1.1rem; margin: 0; accent-color: va
     .row { flex-wrap: wrap; gap: 0 0.75rem; }
     .row > .grow { flex-basis: 12rem; }
     .paper-head .primary.big { width: 100%; }
-    .pq { flex-wrap: wrap; gap: 0.3rem 0.5rem; }
-    .pq-content { flex-basis: calc(100% - 4rem); }
     .pq-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .pq-options.long { grid-template-columns: minmax(0, 1fr); }
-    .pq-actions { flex-basis: 100%; }
-    button.quiet { padding: 0.45rem 0.4rem; }
-    .pq-actions .level { margin-right: auto; }
+    button.quiet { padding: 0.45rem 0.35rem; }
     .set-btn { min-width: 2.2rem; padding-inline: 0.4rem; }
     .working span { white-space: normal; }
     .admin-concept-block-header { flex-wrap: wrap; }
@@ -364,7 +393,6 @@ input[type="radio"] { width: 1.1rem; height: 1.1rem; margin: 0; accent-color: va
     .concept-total { margin-right: auto; text-align: left; }
     .admin-slot-row { grid-template-columns: minmax(0, 1fr) 5rem auto; }
     .admin-slot-row select:first-child { grid-column: 1 / -1; }
-    .toast { right: 0.9rem; bottom: 0.9rem; left: 0.9rem; max-width: none; justify-content: space-between; }
 }
 @media (prefers-reduced-motion: reduce) { .progress::before { animation-duration: 3s; } .picker, .set-btn.deal { animation: none !important; } * { transition: none !important; } }
 

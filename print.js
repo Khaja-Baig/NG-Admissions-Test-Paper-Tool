@@ -35,6 +35,11 @@ body {
 .compact .section p { min-height: 1.5mm; }
 .head { text-align: center; font-weight: bold; font-size: 14pt; }
 .head p { margin-bottom: 2.5mm; }
+.head .extra { font-size: 11.5pt; }
+.head .student { display: flex; align-items: flex-end; gap: 3mm; margin-top: 6mm; font-size: 11.5pt; font-weight: normal; }
+.student i { flex: 2; border-bottom: 0.3mm solid #000; }
+.student i.short { flex: 1; }
+.solution { margin: 1.5mm 0; color: #333; }
 .instructions h2, .section h2 { font-size: 11.5pt; margin-bottom: 2.5mm; }
 .instructions ul { padding-left: 8mm; }
 .instructions li { margin-bottom: 1mm; }
@@ -62,8 +67,22 @@ const printable = text => escapeHtml(String(text).replace(/\bRs\.\s?(?=\d)/g, '�
 /** Lines broken in the middle of a sentence are joined; the page is wider than the screen. */
 const flowing = text => text.replace(/([^.?!:)।])\n/g, '$1 ');
 
-function headerBlock(lines) {
-    return { html: `<div class="head">${lines.filter(Boolean).map(l => `<p>${printable(l)}</p>`).join('')}</div>` };
+function headerBlock(lines, extra = '') {
+    return { html: `<div class="head">${lines.filter(Boolean).map(l => `<p>${printable(l)}</p>`).join('')}${extra}</div>` };
+}
+
+const MORE_WORDS = {
+    en: { solutions: 'Solutions', name: 'Name', roll: 'Roll number' },
+    hi: { solutions: 'हल', name: 'नाम', roll: 'रोल नंबर' },
+    mr: { solutions: 'उकल', name: 'नाव', roll: 'रोल नंबर' }
+};
+
+/** The lines that a person can add under the heading of a paper. */
+function extraHeading(lang) {
+    const { extra, student } = getPdfSettings();
+    const { name, roll } = MORE_WORDS[lang];
+    return (extra ? `<p class="extra">${printable(extra)}</p>` : '')
+        + (student ? `<p class="student"><span>${name}:</span><i></i><span>${roll}:</span><i class="short"></i></p>` : '');
 }
 
 const ENGLISH_SHEET = {
@@ -104,7 +123,7 @@ function questionBlock(q, number) {
 /** @param {string[]} heading  lines at the top of the first page */
 function paperSheet(heading, footer, questions, words) {
     const blocks = [
-        headerBlock(heading),
+        headerBlock(heading, extraHeading(words.lang)),
         {
             className: 'instructions',
             html: `<h2>${printable(words.sheet.instructions)}</h2><ul>${words.sheet.rules.map(r => `<li>${printable(r)}</li>`).join('')}</ul>`
@@ -127,6 +146,21 @@ function paperSheet(heading, footer, questions, words) {
         blocks.push(block);
     });
     return { blocks, footer, pageText: words.sheet.page };
+}
+
+/** The questions with the right answer and the steps to it. */
+function solutionSheet(heading, footer, questions, checks, words) {
+    return {
+        blocks: [headerBlock(heading), ...questions.map((q, i) => {
+            const right = q.displayOptions.find(o => o.letter === q.correctLetter);
+            return {
+                className: 'q',
+                html: `<b>Q${i + 1}</b><div><div class="text">${printable(flowing(q.question))}</div>
+                    <p class="solution">${checks[i].working.map(printable).join('<br>')}</p><p><b>✓ ${right.letter}) ${printable(right.text)}</b></p></div>`
+            };
+        })],
+        footer, pageText: words.sheet.page
+    };
 }
 
 /** One table with a column for each set. */
@@ -213,7 +247,7 @@ function fillPages(doc, sheets, twoSided) {
 
 // ---- The heading, kept in this browser ----
 
-const DEFAULT_PDF_SETTINGS = { institution: 'NavGurukul', examTitle: 'Screening Test' };
+const DEFAULT_PDF_SETTINGS = { institution: 'NavGurukul', examTitle: 'Screening Test', extra: '', student: false };
 
 function getPdfSettings() {
     try {
@@ -225,7 +259,7 @@ function getPdfSettings() {
 
 function savePdfSettings() {
     const value = id => document.getElementById(id).value.trim();
-    localStorage.setItem('pdfSettings', JSON.stringify({ institution: value('pdfInstitution'), examTitle: value('pdfExamTitle') }));
+    localStorage.setItem('pdfSettings', JSON.stringify({ institution: value('pdfInstitution'), examTitle: value('pdfExamTitle'), extra: value('pdfExtra'), student: document.getElementById('pdfStudent').checked }));
     refreshPrintView();
 }
 
@@ -244,7 +278,9 @@ function openPrint() {
     document.getElementById('printLangs').innerHTML =
         Object.entries(LANGUAGES).map(([lang, name]) => tick('printLang', lang, name, lang === paperLang)).join('');
     document.querySelector('[name=printWhat][value=papers]').checked = true;
-    const { institution, examTitle } = getPdfSettings();
+    const { institution, examTitle, extra, student } = getPdfSettings();
+    document.getElementById('pdfExtra').value = extra;
+    document.getElementById('pdfStudent').checked = student;
     document.getElementById('pdfInstitution').value = institution;
     document.getElementById('pdfExamTitle').value = examTitle;
     document.getElementById('printOptions').open = innerWidth > 800;
@@ -261,7 +297,9 @@ const ticked = name => [...document.querySelectorAll(`[name=${name}]:checked`)].
 
 async function refreshPrintView() {
     const paper = activePaper();
-    const key = ticked('printWhat')[0] === 'key';
+    const what = ticked('printWhat')[0];
+    const key = what === 'key';
+    const solutions = what === 'solutions';
     const sets = ticked('printSet').map(i => paper.sets[i]);
     const langs = key ? ['en'] : ticked('printLang');
     document.getElementById('printLangField').hidden = key;
@@ -276,17 +314,25 @@ async function refreshPrintView() {
         return refreshPrintView();
     }
 
-    const sheets = key ? answerKey(paper, sets) : langs.flatMap(lang => sets.map(s => setSheet(paper, s, lang)));
+    if (solutions) {
+        await checkPaper(paper);
+        if (!sets.every(s => s.questions.every((_, i) => checkOf(paper.sets.indexOf(s), i)))) {
+            toast('The solutions are not ready yet. Try again in a moment.', 'error');
+            document.querySelector('[name=printWhat][value=papers]').checked = true;
+            return refreshPrintView();
+        }
+    }
+    const sheets = key ? answerKey(paper, sets) : langs.flatMap(lang => sets.map(s => setSheet(paper, s, lang, solutions)));
     const setNames = sets.length === paper.sets.length ? (sets.length > 1 ? 'All sets' : `Set ${sets[0].name}`) : `Set ${sets.map(s => s.name).join(', ')}`;
     const langNames = langs.join() === 'en' ? '' : ` (${langs.map(l => LANGUAGE_FILE_NAMES[l]).join(', ')})`;
-    printView = { title: `${paper.name} - ${key ? 'Answer key' : setNames + langNames}`.replace(/[\\/:*?"<>|]/g, '-') };
+    printView = { title: `${paper.name} - ${key ? 'Answer key' : (solutions ? 'Solutions ' : '') + setNames + langNames}`.replace(/[\\/:*?"<>|]/g, '-') };
 
     const doc = document.getElementById('printFrame').contentDocument;
     const pages = sheets.length ? layOut(doc, sheets, document.getElementById('printTwoSided').checked) : 0;
     if (!pages) doc.body.innerHTML = '';
     document.getElementById('printNow').disabled = !pages;
     document.getElementById('printTitle').textContent = pages
-        ? (key ? `Answer key: ${plural(pages, 'page')}` : `${plural(sheets.length, 'paper')}, ${plural(pages, 'page')}`)
+        ? (key ? `Answer key: ${plural(pages, 'page')}` : `${solutions ? 'Solutions' : plural(sheets.length, 'paper')}, ${plural(pages, 'page')}`)
         : 'Choose at least one set and one language';
     fitToScreen(doc);
 }
@@ -315,10 +361,16 @@ function printPages() {
 
 // ---- Sheets of a paper ----
 
-function setSheet(paper, set, lang) {
+function setSheet(paper, set, lang, solutions = false) {
     const words = wordsFor(lang);
     // An empty paper that someone filled has no school
     const name = `${paper.school || paper.name} - ${set.name}`;
+    if (solutions) {
+        const at = paper.sets.indexOf(set);
+        return solutionSheet(
+            [words.examName, paper.school && words.school(paper.school), `${name}: ${MORE_WORDS[lang].solutions}`],
+            `${name}: ${MORE_WORDS[lang].solutions}`, set.questions.map(q => inLanguage(q, lang)), set.questions.map((_, i) => checkOf(at, i)), words);
+    }
     return paperSheet(
         [words.examName, paper.school && words.school(paper.school), name],
         name, set.questions.map(q => inLanguage(q, lang)), words);

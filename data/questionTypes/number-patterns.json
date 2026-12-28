@@ -43,6 +43,7 @@
       "lastTerm": "start + (length - 1) * firstDifference + growth * (length - 1) * (length - 2) / 2",
       "termBefore": "lastTerm - lastDifference"
     },
+    "avoid": ["growth == 2 && 4 * start == (firstDifference - 1) ^ 2"],
     "answer": "start + length * firstDifference + growth * length * (length - 1) / 2",
     "steps": { "lastGap": "lastTerm - termBefore", "nextGap": "lastGap + growth", "next": "lastTerm + nextGap" },
     "mistakes": ["ans - growth", "ans + growth", "ans - growth + 1", "ans - 1", "ans - lastDifference + firstDifference", "ans + 1", "ans + 4"],
@@ -57,7 +58,7 @@
     "tags": ["squares", "sequence", "pattern"],
     "gradeLevel": "5-7",
     "difficulties": { "medium": {} },
-    "variables": { "startBase": { "int": [1, 12], "more": [13, 22] }, "length": { "int": [4, 5], "keep": true } },
+    "variables": { "startBase": { "int": [1, 12], "more": [13, 32] }, "length": { "int": [4, 5], "keep": true } },
     "derive": {
       "sequence": "list(i, 0, length - 1, (startBase + i) ^ 2)",
       "next": "startBase + length"

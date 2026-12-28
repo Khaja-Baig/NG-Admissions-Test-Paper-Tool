@@ -14,6 +14,7 @@ let activeSetIndex = 0;
 let setsWanted = 4;
 let papersBusy = false;
 let paperLang = 'en';
+let comparing = false;    // every set side by side
 let dealSets = null;      // names of sets that were just made, shown with a small animation
 const translated = new WeakMap(); // question -> { hi: { question, displayOptions } }
 
@@ -181,6 +182,7 @@ async function keepNewPaper(school, plan, sets) {
 function openPaper(id) {
     activePaperId = id;
     activeSetIndex = 0;
+    comparing = false;
     renderPaper();
 }
 
@@ -209,6 +211,7 @@ function deletePaper(id) {
 
 function selectSet(index) {
     activeSetIndex = index;
+    comparing = false;
     renderPaper();
 }
 
@@ -286,6 +289,20 @@ function insertByConcept(questions, question, order) {
 
 // ---- Show the paper ----
 
+/** Q1 of every set, then Q2 of every set... */
+function compareHtml(paper, showAnswer) {
+    return paper.sets[0].questions.map((first, i) => {
+        const type = questionTypes.find(t => t.id === first.ruleId);
+        return `<h3 class="dot" style="${colourOf(first.concept)}">Q${i + 1} <span class="hint">${escapeHtml(type ? type.name : conceptTitle(first.concept))}</span></h3>
+            <div class="compare">${paper.sets.map(s => {
+                const q = inLanguage(s.questions[i], paperLang);
+                const right = q.displayOptions.find(o => o.letter === q.correctLetter);
+                return `<div><b>${s.name}${q.from ? ` <span class="hint">from ${escapeHtml(q.from)}</span>` : ''}</b><p>${escapeHtml(q.question)}</p>
+                    ${showAnswer ? `<p class="answer-line">${right.letter}) ${escapeHtml(right.text)}</p>` : ''}</div>`;
+            }).join('')}</div>`;
+    }).join('');
+}
+
 function renderPaper() {
     const paper = activePaper();
     if (!paper) return;
@@ -313,15 +330,16 @@ function renderPaper() {
     document.getElementById('printBtn').disabled = !set.questions.length;
 
     document.getElementById('paperSets').innerHTML = paper.sets.map((s, i) =>
-        `<button class="set-btn ${i === activeSetIndex ? 'active' : ''} ${s.mix ? 'mix' : ''} ${dealSets && dealSets.includes(s.name) ? 'deal' : ''}"
-            style="--i: ${dealSets ? dealSets.indexOf(s.name) : 0}" aria-pressed="${i === activeSetIndex}" aria-label="Set ${s.name}${s.mix ? ', a mix' : ''}" onclick="selectSet(${i})">${s.name}</button>`).join('')
+        `<button class="set-btn ${i === activeSetIndex && !comparing ? 'active' : ''} ${s.mix ? 'mix' : ''} ${dealSets && dealSets.includes(s.name) ? 'deal' : ''}"
+            style="--i: ${dealSets ? dealSets.indexOf(s.name) : 0}" aria-pressed="${i === activeSetIndex && !comparing}" aria-label="Set ${s.name}${s.mix ? ', a mix' : ''}" onclick="selectSet(${i})">${s.name}</button>`).join('')
         + (paper.sets.length < MAX_SETS && set.questions.length
-            ? '<button class="set-btn add" onclick="openSetDialog()">+ New set</button>' : '');
+            ? '<button class="set-btn add" onclick="openSetDialog()">+ New set</button>' : '')
+        + (paper.sets.length > 1 ? `<button class="quiet" id="compareBtn" aria-pressed="${comparing}" onclick="comparing = !comparing; renderPaper()">Compare sets</button>` : '');
     dealSets = null;
-    document.getElementById('setTitle').textContent = `Set ${set.name}`;
+    document.getElementById('setTitle').textContent = comparing ? 'All sets, side by side' : `Set ${set.name}`;
     const from = [...new Set(set.questions.map(q => q.from).filter(Boolean))].sort();
-    document.getElementById('setInfo').textContent = set.mix && from.length ? `Mixed from Sets ${inWords(from)}` : '';
-    document.getElementById('removeSetBtn').hidden = paper.sets.length < 2;
+    document.getElementById('setInfo').textContent = comparing ? 'Each question should be as hard in every set.' : set.mix && from.length ? `Mixed from Sets ${inWords(from)}` : '';
+    document.getElementById('removeSetBtn').hidden = paper.sets.length < 2 || comparing;
     renderCheck(paper);
 
     // Only worth a line when the paper is not what the blueprint asks for
@@ -337,6 +355,11 @@ function renderPaper() {
 
     const showAnswer = document.getElementById('showAnswers').checked;
     let lastConcept = null;
+    if (comparing) {
+        document.getElementById('paperQuestions').innerHTML = compareHtml(paper, showAnswer);
+        checkPaper(paper);
+        return;
+    }
     document.getElementById('paperQuestions').innerHTML = set.questions.map((original, i) => {
         const q = inLanguage(original, paperLang);
         const heading = q.concept === lastConcept ? '' : `<h3 class="concept-heading dot" style="${colourOf(q.concept)}">${escapeHtml(conceptTitle(q.concept))}</h3>`;
@@ -351,6 +374,7 @@ function renderPaper() {
             after: `<div class="pq-actions">
                 <span class="level ${escapeHtml(q.difficulty)}">${q.from ? `from ${escapeHtml(q.from)} · ` : ''}${escapeHtml(q.difficulty)}</span>
                 <button class="quiet" onclick="newNumbers(${i})" title="New names and numbers, only in Set ${set.name}">New numbers</button>
+                <button class="quiet" onclick="editNumbers(${i})" title="Type your own numbers, only in Set ${set.name}">Edit</button>
                 <button class="quiet" onclick="openPicker(${i})" title="Another question type, in every set">Swap</button>
                 <button class="quiet" onclick="removeQuestion(${i})" title="Remove from every set">Remove</button>
             </div>`

@@ -119,7 +119,11 @@ function solve(type, values) {
  * With other names only, it is the same question again.
  */
 function signatureOf(type, question) {
-    const text = fill(type, type.contexts[0].text.en, scopeOf(type, question.values), 'en');
+    const scope = scopeOf(type, question.values);
+    // Two types can make the same pattern: 1, 4, 9, 16 is "squares" and "add 3, 5, 7". One
+    // number more or less is no difference either, it would show the answer of the other.
+    if (Array.isArray(scope.sequence)) return `pattern: ${scope.sequence.slice(0, 4).join(' ')}`;
+    const text = fill(type, type.contexts[0].text.en, scope, 'en');
     const numbers = text.match(/\d+(?:\.\d+)?/g);
     return `${type.id}: ${numbers ? numbers.join(' ') : text}`;
 }
@@ -130,7 +134,7 @@ function build(type, { difficulty, context, rng, previous, avoid, relax }) {
     for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
         const values = pickValues(variables, rng, previous && previous.values, relax);
         const solved = values && solve(type, values);
-        if (!solved) continue;
+        if (!solved || (type.avoid || []).some(c => evaluate(c, solved.scope))) continue;
 
         const question = { typeId: type.id, difficulty, context, values };
         const signature = signatureOf(type, question);
@@ -317,7 +321,8 @@ function checkType(type, { samples = 100, maxMs = Infinity } = {}) {
                     });
                 }
             }
-            if (found.size < Math.min(20, samples / 2)) problems.push(`${difficulty}: only ${found.size} different questions, widen the limits`);
+            const reserve = Object.values(variablesFor(type, difficulty)).some(spec => spec.more);
+            if (found.size < Math.min(20, samples / 2) && !reserve) problems.push(`${difficulty}: only ${found.size} different questions, widen the limits`);
         }
     } catch (err) {
         problems.push(err.message);
@@ -331,4 +336,104 @@ function answerText(type, values, lang = 'en') {
     return fill(type, (type.contexts[0].option || type.option)[lang], { ...scope, ...toFields(type.answer, scope) }, lang);
 }
 
-module.exports = { generate, vary, render, checkType, auditQuestion, answerText, solve, signatureOf, languagesOf };
+// ── A person's own numbers, and extremes ────────────────────────────────────
+
+const labelOf = name => name.replace(/([a-z])([A-Z0-9])/g, '$1 $2').toLowerCase().replace(/^./, c => c.toUpperCase());
+const labelOfChoice = c => (c !== null && typeof c === 'object'
+    ? (c.text ? c.text.en : [...new Set(Object.values(c))].join(', ')) : c === true ? 'Yes' : c === false ? 'No' : String(c));
+
+/** The variables a reader can see or that change the answer; some only shape wrong options. */
+function visibleVariables(type, difficulty) {
+    const used = JSON.stringify([type.derive, type.answer, type.steps, type.contexts.map(c => c.text.en)]);
+    return Object.entries(variablesFor(type, difficulty)).filter(([name]) => new RegExp(`\\b${name}\\b`).test(used));
+}
+
+/**
+ * The question with a person's own numbers. Works for numbers that the tool itself would
+ * not choose, and says why they cannot be used in a paper.
+ * @param {object} [values]  the values to start from; a new question when left out
+ * @param {object} [chosen]  { principal: 5000, name: 3 }: numbers, or the place in a list of choices
+ */
+function tryValues(type, { difficulty, context, values, chosen } = {}) {
+    const start = values ? { values, context } : generate(type, { difficulty });
+    const now = { ...start.values };
+    const problems = [];
+    const notes = [];
+    const fields = [];
+    for (const [name, spec] of visibleVariables(type, difficulty)) {
+        const label = labelOf(name);
+        const pick = chosen && Object.hasOwn(chosen, name) ? chosen[name] : undefined;
+        if (spec.int) {
+            if (pick !== undefined) {
+                if (!Number.isInteger(pick) || pick < 0 || pick > 1e7) throw new Error(`${label}: give a whole number.`);
+                now[name] = pick;
+            }
+            const [min, max] = spec.int.map(bound => evaluate(bound, now));
+            if (min <= max && (now[name] < min || now[name] > max)) notes.push(`${label} is normally from ${min} to ${max}.`);
+            fields.push({ name, label, value: now[name] });
+        } else {
+            const choices = choicesOf(spec);
+            if (pick !== undefined) {
+                if (!Object.hasOwn(choices, pick)) throw new Error(`${label}: choose from the list.`);
+                now[name] = choices[pick];
+            }
+            const at = choices.findIndex(c => JSON.stringify(c) === JSON.stringify(now[name]));
+            fields.push({ name, label, value: Math.max(0, at), choices: choices.map(labelOfChoice) });
+        }
+    }
+
+    const scope = scopeOf(type, now);
+    const answer = toFields(type.answer, scope);
+    const steps = workingOf(type, scope);
+    if (!steps.every(s => Number.isFinite(s.value))) throw new Error('These numbers cannot be solved, for example because of a division by 0.');
+    const tidy = n => String(Math.round(n * 100) / 100);
+    const working = steps.map(s => `${s.text} = ${tidy(s.value)}`.replace(/\d+\.\d{3,}/g, n => tidy(Number(n))));
+    const solved = solve(type, now);
+    if (solved && (type.avoid || []).some(c => evaluate(c, solved.scope))) notes.push('The tool itself does not choose these numbers, because they make the question easier than in other sets.');
+    if (!solved) {
+        const bad = steps.findIndex(s => !s.whole || !Number.isInteger(s.value));
+        const low = steps.findIndex(s => s.value <= 0);
+        problems.push(bad >= 0 && !type.decimals ? `Not for a paper: a fraction comes up in ${working[bad]}`
+            : low >= 0 ? `Not for a paper: the result of ${working[low]} is not above zero`
+                : 'Not for a paper: these numbers do not go together in this question');
+    }
+    const built = solved && buildOptions(type, solved.scope, solved.answer, createRng());
+    if (solved && !built) problems.push('Not for a paper: there are no good wrong options for these numbers');
+    const question = built ? { typeId: type.id, difficulty, context: start.context, values: now, ...built } : null;
+    if (question) problems.push(...auditQuestion(type, question).problems);
+    const shown = Object.fromEntries(Object.entries(answer).map(([k, v]) => [k, typeof v === 'number' ? Number(tidy(v)) : v]));
+    return {
+        fields, values: now, context: start.context, question, working, problems, notes,
+        text: fill(type, type.contexts[start.context].text.en, scope, 'en'),
+        answer: fill(type, (type.contexts[start.context].option || type.option).en, { ...scope, ...shown }, 'en')
+    };
+}
+
+/** Makes many questions, checks each, and keeps the ones at the limits. */
+function stressType(type, count = 300) {
+    const levels = Object.keys(type.difficulties);
+    const problems = [];
+    const different = new Set();
+    const best = {};
+    const keep = (label, score, q, working) => {
+        if (!best[label] || score > best[label].score) best[label] = { label, score, question: q, working };
+    };
+    for (let i = 0; i < count; i++) {
+        const q = generate(type, { difficulty: levels[i % levels.length] });
+        const { problems: found, working } = auditQuestion(type, q);
+        problems.push(...found);
+        different.add(signatureOf(type, q));
+        const answer = Object.values(q.options[q.correct]).filter(v => typeof v === 'number');
+        const numbers = `${render(type, q).text} ${working}`.match(/\d+/g).map(Number);
+        if (answer.length) {
+            keep('Smallest answer', -answer[0], q, working);
+            keep('Largest answer', answer[0], q, working);
+        }
+        keep('Largest number while solving', Math.max(...numbers), q, working);
+    }
+    // One question may be the extreme in two ways
+    const extremes = Object.values(best).filter((x, i, all) => all.findIndex(y => y.question === x.question) === i);
+    return { made: count, different: different.size, problems, extremes };
+}
+
+module.exports = { tryValues, stressType, generate, vary, render, checkType, auditQuestion, answerText, solve, signatureOf, languagesOf };

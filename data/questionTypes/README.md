@@ -10,6 +10,7 @@ To add one, add an entry here and run `npm run test:engine`, which checks every 
 | `difficulties` | Levels. Each may replace or add variables, `{}` uses them as they are. |
 | `derive` | Extra values worked out from the variables, in order. |
 | `conditions` | Rules every question must meet. `ans` is the answer. |
+| `avoid` | Numbers that are right but unfair, such as a total of 100 in a percentage question. The tool does not choose them; a person still can. |
 | `answer` | Formula, or named formulas when the answer has two parts. |
 | `steps` | How it is solved, as named formulas in order; the last one is the answer. Each must give a whole number. Shown as the working, and used to check the answer. |
 | `decimals` | `true` allows fractions and decimals. |

@@ -25,6 +25,7 @@ function renderTypes() {
                         <p class="hint">${escapeHtml(t.description || '')}</p></div>
                     <span class="hint">${t.difficulties.map(escapeHtml).join(', ')}</span>
                     <button class="small" onclick="showTypeExample('${escapeHtml(t.id)}', this)">Example</button>
+                    <button class="small" onclick="stressType('${escapeHtml(t.id)}', this)">Test</button>
                     ${t.added ? `<button class="small danger" onclick="deleteType('${escapeHtml(t.id)}')">Delete</button>` : ''}
                 </div>`).join('')}
             <div class="concept-words">
