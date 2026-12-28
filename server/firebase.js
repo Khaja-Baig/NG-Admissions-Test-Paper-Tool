@@ -1,66 +1,26 @@
-// server/firebase.js — Firebase Admin SDK initialization
-// Supports two auth modes:
-//   1. Local dev:  FIREBASE_SERVICE_ACCOUNT_PATH (path to JSON key file)
-//   2. Production: FIREBASE_SERVICE_ACCOUNT_JSON (full JSON string, for Render env vars)
+// Connects to Firebase: the database, and the logins for Setup. The key comes from
+//   FIREBASE_SERVICE_ACCOUNT_JSON   the whole JSON text (Render), or
+//   FIREBASE_SERVICE_ACCOUNT_PATH   the path of the JSON file (your own computer)
 
+const path = require('path');
 const admin = require('firebase-admin');
 const logger = require('./logger');
 
-function initFirebase() {
-  // Already initialized?
-  if (admin.apps.length) {
-    return admin.firestore();
-  }
-
-  const projectId = process.env.FIREBASE_PROJECT_ID;
-
-  if (!projectId) {
-    logger.warn('FIREBASE_PROJECT_ID not set — Firestore disabled, using JSON fallback');
-    return null;
-  }
-
-  try {
-    let credential;
-
-    logger.info('Firebase env check: PROJECT_ID=%s, HAS_JSON=%s, HAS_PATH=%s',
-      projectId ? 'yes' : 'no',
-      process.env.FIREBASE_SERVICE_ACCOUNT_JSON ? `yes(${process.env.FIREBASE_SERVICE_ACCOUNT_JSON.length}chars)` : 'no',
-      process.env.FIREBASE_SERVICE_ACCOUNT_PATH ? 'yes' : 'no'
-    );
-
-    // Option 1: Full JSON string (for Render / production)
-    if (process.env.FIREBASE_SERVICE_ACCOUNT_JSON) {
-      const serviceAccount = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT_JSON);
-      credential = admin.credential.cert(serviceAccount);
-      logger.info('Firebase: using service account from env JSON');
+function connect() {
+    const { FIREBASE_PROJECT_ID, FIREBASE_SERVICE_ACCOUNT_JSON, FIREBASE_SERVICE_ACCOUNT_PATH } = process.env;
+    if (!FIREBASE_PROJECT_ID || !(FIREBASE_SERVICE_ACCOUNT_JSON || FIREBASE_SERVICE_ACCOUNT_PATH)) {
+        logger.warn('No database: FIREBASE_PROJECT_ID or the service account is not set');
+        return null;
     }
-    // Option 2: File path (for local dev)
-    else if (process.env.FIREBASE_SERVICE_ACCOUNT_PATH) {
-      const path = require('path');
-      const keyPath = path.resolve(process.env.FIREBASE_SERVICE_ACCOUNT_PATH);
-      const serviceAccount = require(keyPath);
-      credential = admin.credential.cert(serviceAccount);
-      logger.info('Firebase: using service account from file: %s', keyPath);
+    try {
+        const account = FIREBASE_SERVICE_ACCOUNT_JSON
+            ? JSON.parse(FIREBASE_SERVICE_ACCOUNT_JSON) : require(path.resolve(FIREBASE_SERVICE_ACCOUNT_PATH));
+        admin.initializeApp({ credential: admin.credential.cert(account), projectId: FIREBASE_PROJECT_ID });
+        return admin.firestore();
+    } catch (err) {
+        logger.error('Could not connect to Firebase: %s', err.message);
+        return null;
     }
-    else {
-      logger.warn('No Firebase credentials found — Firestore disabled, using JSON fallback');
-      return null;
-    }
-
-    admin.initializeApp({
-      credential,
-      projectId,
-    });
-
-    const db = admin.firestore();
-    logger.info('✅ Firestore connected — project: %s', projectId);
-    return db;
-  } catch (err) {
-    logger.error('Firebase init failed: %s — falling back to JSON', err.message);
-    return null;
-  }
 }
 
-const db = initFirebase();
-
-module.exports = { db, admin };
+module.exports = { db: connect(), admin };

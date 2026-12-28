@@ -4,8 +4,6 @@
     "concept": "linear equations in two variables",
     "name": "Linear Equation — Bus Capacity",
     "description": "Two kinds of bus. Find how many people can travel.",
-    "tags": ["equation", "bus", "capacity"],
-    "gradeLevel": "6-8",
     "difficulties": { "easy": {} },
     "variables": {
       "colours": { "pick": [{ "a": "Red", "b": "Green" }, { "a": "Blue", "b": "White" }, { "a": "Yellow", "b": "Red" }, { "a": "Green", "b": "Blue" }] },
@@ -26,8 +24,6 @@
     "concept": "linear equations in two variables",
     "name": "Linear Equation — Box Capacity",
     "description": "Two kinds of box. Find how many things can be packed.",
-    "tags": ["equation", "box", "capacity"],
-    "gradeLevel": "6-8",
     "difficulties": { "easy": {} },
     "variables": {
       "name": { "pool": "names" },
@@ -50,8 +46,6 @@
     "concept": "linear equations in two variables",
     "name": "Linear Equation — Cashier Notes",
     "description": "Total money and total number of notes are given. Find how many of each.",
-    "tags": ["equation", "cashier", "notes", "mcq"],
-    "gradeLevel": "7-9",
     "difficulties": { "medium": {} },
     "variables": {
       "money": { "pick": [
@@ -94,8 +88,6 @@
     "concept": "linear equations in two variables",
     "name": "Linear Equation — Notebook & Pen Combo",
     "description": "Two prices and a total. Which combination costs exactly that much?",
-    "tags": ["equation", "notebook", "pen", "mcq"],
-    "gradeLevel": "7-9",
     "difficulties": { "medium": {} },
     "variables": {
       "items": { "pick": [
@@ -132,8 +124,6 @@
     "concept": "linear equations in two variables",
     "name": "Linear Equation — Notes with Ratio",
     "description": "One kind of note is a multiple of the other. Find the count.",
-    "tags": ["equation", "notes", "ratio"],
-    "gradeLevel": "7-9",
     "difficulties": { "hard": {} },
     "variables": {
       "name": { "pool": "names" },
@@ -165,8 +155,6 @@
     "concept": "linear equations in two variables",
     "name": "Linear Equation — Weight with Sack Ratio",
     "description": "Two kinds of sack in a fixed ratio with a total weight. Find the count of one.",
-    "tags": ["equation", "weight", "sack", "ratio"],
-    "gradeLevel": "7-9",
     "difficulties": { "hard": {} },
     "variables": {
       "sacks": { "pick": [

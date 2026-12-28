@@ -1,18 +1,12 @@
-// Every question type: the ones in data/questionTypes/*.json, and the ones that
-// people added in the Admin tab (kept in the database, see server/dataLoader.js).
+// Every question type: the ones in data/questionTypes, and the ones that people made
+// with the tool (kept in the database, see server/store.js).
 
-const fs = require('fs');
-const path = require('path');
-
-const DIR = path.join(__dirname, '..', 'data', 'questionTypes');
 const builtIn = new Map();
 let added = new Map();
 
-for (const file of fs.readdirSync(DIR).filter(f => f.endsWith('.json')).sort()) {
-    for (const type of JSON.parse(fs.readFileSync(path.join(DIR, file), 'utf8'))) {
-        if (builtIn.has(type.id)) throw new Error(`Question type "${type.id}" is defined twice (${file})`);
-        builtIn.set(type.id, type);
-    }
+for (const type of require('../data/questionTypes')) {
+    if (builtIn.has(type.id)) throw new Error(`Question type "${type.id}" is defined twice`);
+    builtIn.set(type.id, type);
 }
 
 module.exports = {

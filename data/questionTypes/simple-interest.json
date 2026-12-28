@@ -4,8 +4,6 @@
     "concept": "simple interest",
     "name": "Simple Interest — Find Interest",
     "description": "Find the interest earned in one year.",
-    "tags": ["interest", "principal", "rate", "time"],
-    "gradeLevel": "6-8",
     "difficulties": { "easy": {} },
     "variables": {
       "name": { "pool": "names" },
@@ -25,8 +23,6 @@
     "concept": "simple interest",
     "name": "Simple Interest — Find Principal",
     "description": "Find the starting amount from the final amount, rate and time.",
-    "tags": ["interest", "principal", "reverse"],
-    "gradeLevel": "7-9",
     "difficulties": { "medium": {} },
     "variables": {
       "principal": { "int": [1000, 8000], "step": 10 },
@@ -46,8 +42,6 @@
     "concept": "simple interest",
     "name": "Simple Interest — Find Total Amount",
     "description": "Find the total amount after some years.",
-    "tags": ["interest", "amount", "total"],
-    "gradeLevel": "6-8",
     "difficulties": { "medium": {} },
     "variables": {
       "name": { "pool": "names" },
@@ -68,8 +62,6 @@
     "concept": "simple interest",
     "name": "Simple Interest — Find Rate",
     "description": "Find the yearly rate from the principal and one year's interest.",
-    "tags": ["interest", "rate", "reverse"],
-    "gradeLevel": "7-9",
     "difficulties": { "hard": {} },
     "variables": {
       "principal": { "int": [200, 5000], "step": 10 },

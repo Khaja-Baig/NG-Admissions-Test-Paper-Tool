@@ -4,8 +4,6 @@
     "concept": "percentages",
     "name": "Percentage — Not Fresh",
     "description": "Some items out of a total are fresh. Find the percentage that is not fresh.",
-    "tags": ["percentage", "subtraction", "not fresh"],
-    "gradeLevel": "5-7",
     "difficulties": { "easy": {} },
     "variables": {
       "item": { "pick": ["apples", "mangoes", "oranges", "bananas", "guavas", "tomatoes", "lemons"] },
@@ -27,8 +25,6 @@
     "concept": "percentages",
     "name": "Percentage — After Addition",
     "description": "More of one kind is added to a group. Find its new percentage.",
-    "tags": ["percentage", "addition", "flowers"],
-    "gradeLevel": "6-8",
     "difficulties": { "medium": {} },
     "variables": {
       "name": { "pool": "names" },
@@ -52,8 +48,6 @@
     "concept": "percentages",
     "name": "Percentage — Find How Many to Add",
     "description": "How many more of one kind are needed to reach a target percentage.",
-    "tags": ["percentage", "reverse", "find count"],
-    "gradeLevel": "7-9",
     "difficulties": { "hard": {} },
     "variables": {
       "name": { "pool": "names" },
@@ -75,8 +69,6 @@
     "concept": "percentages",
     "name": "Percentage — Part of Whole",
     "description": "Find what percentage a part is of the whole.",
-    "tags": ["percentage", "part", "whole", "absent"],
-    "gradeLevel": "5-7",
     "difficulties": { "easy": {} },
     "variables": {
       "total": { "int": [30, 100] },
@@ -103,8 +95,6 @@
     "concept": "percentages",
     "name": "Percentage — Discount/Tax Amount",
     "description": "Find the amount of a discount, tax or cashback on a price.",
-    "tags": ["percentage", "discount", "tax"],
-    "gradeLevel": "6-8",
     "difficulties": { "medium": {} },
     "variables": {
       "item": { "pick": ["jacket", "shirt", "bag", "pair of shoes", "watch", "saree", "kurta", "laptop bag", "sweater", "blazer"] },
@@ -127,8 +117,6 @@
     "concept": "percentages",
     "name": "Percentage — Marks Percentage",
     "description": "Find the percentage from marks obtained and total marks.",
-    "tags": ["percentage", "marks", "exam"],
-    "gradeLevel": "6-8",
     "difficulties": { "medium": {} },
     "variables": {
       "name": { "pool": "names" },
@@ -154,8 +142,6 @@
     "concept": "percentages",
     "name": "Percentage — Population/Value Change",
     "description": "Find the new value after a percentage increase or decrease.",
-    "tags": ["percentage", "population", "change"],
-    "gradeLevel": "7-9",
     "difficulties": { "hard": {} },
     "variables": {
       "isIncrease": { "pick": [true, false], "keep": true },

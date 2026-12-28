@@ -1,7 +1,7 @@
 # Question types
 
 Each file holds question types for one concept. A question type is data, not code.
-To add one, add an entry here and run `npm run test:engine`, which checks every type.
+To add one, add an entry here and run `npm test`, which checks every type.
 
 | Field | Meaning |
 |---|---|

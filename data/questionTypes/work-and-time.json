@@ -4,8 +4,6 @@
     "concept": "work and time",
     "name": "Work & Time — Find Time",
     "description": "Same work with a different number of taps. Find the time.",
-    "tags": ["work", "time", "rate"],
-    "gradeLevel": "5-7",
     "difficulties": { "easy": {} },
     "variables": {
       "glasses": { "int": [10, 200], "step": 10 },
@@ -25,8 +23,6 @@
     "concept": "work and time",
     "name": "Work & Time — Find Taps",
     "description": "Different work in a different time. Find the number of taps.",
-    "tags": ["work", "taps", "fill"],
-    "gradeLevel": "6-8",
     "difficulties": { "medium": {} },
     "variables": {
       "glasses1": { "int": [10, 100], "step": 5 },
@@ -48,8 +44,6 @@
     "concept": "work and time",
     "name": "Work & Time — Different Glasses & Taps",
     "description": "Different work with a different number of taps. Find the time.",
-    "tags": ["work", "glasses", "taps", "rate"],
-    "gradeLevel": "7-9",
     "difficulties": { "hard": {} },
     "variables": {
       "glasses1": { "int": [10, 120], "step": 5 },

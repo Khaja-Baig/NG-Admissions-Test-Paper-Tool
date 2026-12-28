@@ -1,0 +1,122 @@
+{
+  "SOP": {
+    "label": "School of Programming (SOP)",
+    "fullName": "School Of Programming",
+    "blueprint": {
+      "number patterns": [
+        {"ruleId": "constant_difference", "difficulty": "easy"},
+        {"ruleId": "increasing_difference", "difficulty": "medium"},
+        {"ruleId": "perfect_squares", "difficulty": "medium"},
+        {"ruleId": "alternating_multiplier", "difficulty": "hard"}
+      ],
+      "percentages": [
+        {"ruleId": "pct_not_fresh", "difficulty": "easy"},
+        {"ruleId": "pct_after_addition", "difficulty": "medium"},
+        {"ruleId": "pct_reverse_find_count", "difficulty": "hard"}
+      ],
+      "work and time": [
+        {"ruleId": "wt_find_time", "difficulty": "easy"},
+        {"ruleId": "wt_find_taps", "difficulty": "medium"},
+        {"ruleId": "wt_different_glasses_taps", "difficulty": "hard"}
+      ],
+      "linear equations in two variables": [
+        {"ruleId": "le_bus_capacity", "difficulty": "easy"},
+        {"ruleId": "le_box_capacity", "difficulty": "easy"},
+        {"ruleId": "le_cashier_notes", "difficulty": "medium"},
+        {"ruleId": "le_notebook_pen_combo", "difficulty": "medium"},
+        {"ruleId": "le_notes_with_ratio", "difficulty": "hard"},
+        {"ruleId": "le_weight_with_ratio", "difficulty": "hard"}
+      ]
+    }
+  },
+  "SOB": {
+    "label": "School of Business (SOB)",
+    "fullName": "School Of Business",
+    "blueprint": {
+      "number patterns": [
+        {"ruleId": "constant_difference", "difficulty": "easy"},
+        {"ruleId": "increasing_difference", "difficulty": "medium"},
+        {"ruleId": "perfect_squares", "difficulty": "medium"},
+        {"ruleId": "alternating_multiplier", "difficulty": "hard"}
+      ],
+      "percentages": [
+        {"ruleId": "pct_part_of_whole", "difficulty": "easy"},
+        {"ruleId": "pct_discount_tax_amount", "difficulty": "medium"},
+        {"ruleId": "pct_marks_percentage", "difficulty": "medium"},
+        {"ruleId": "pct_population_change", "difficulty": "hard"}
+      ],
+      "profit and loss": [
+        {"ruleId": "pl_simple_cp_sp", "difficulty": "easy"},
+        {"ruleId": "pl_target_profit_sp", "difficulty": "medium"},
+        {"ruleId": "pl_bulk_buy", "difficulty": "medium"},
+        {"ruleId": "pl_split_selling", "difficulty": "hard"}
+      ],
+      "simple interest": [
+        {"ruleId": "si_find_interest", "difficulty": "easy"},
+        {"ruleId": "si_find_principal", "difficulty": "medium"},
+        {"ruleId": "si_find_amount", "difficulty": "medium"},
+        {"ruleId": "si_find_rate", "difficulty": "hard"}
+      ]
+    }
+  },
+  "SOF": {
+    "label": "School of Finance (SOF)",
+    "fullName": "School Of Finance",
+    "blueprint": {
+      "number patterns": [
+        {"ruleId": "constant_difference", "difficulty": "easy"},
+        {"ruleId": "increasing_difference", "difficulty": "medium"},
+        {"ruleId": "perfect_squares", "difficulty": "medium"},
+        {"ruleId": "alternating_multiplier", "difficulty": "hard"}
+      ],
+      "percentages": [
+        {"ruleId": "pct_part_of_whole", "difficulty": "easy"},
+        {"ruleId": "pct_discount_tax_amount", "difficulty": "medium"},
+        {"ruleId": "pct_marks_percentage", "difficulty": "medium"},
+        {"ruleId": "pct_population_change", "difficulty": "hard"}
+      ],
+      "profit and loss": [
+        {"ruleId": "pl_simple_cp_sp", "difficulty": "easy"},
+        {"ruleId": "pl_target_profit_sp", "difficulty": "medium"},
+        {"ruleId": "pl_bulk_buy", "difficulty": "medium"},
+        {"ruleId": "pl_split_selling", "difficulty": "hard"}
+      ],
+      "simple interest": [
+        {"ruleId": "si_find_interest", "difficulty": "easy"},
+        {"ruleId": "si_find_principal", "difficulty": "medium"},
+        {"ruleId": "si_find_amount", "difficulty": "medium"},
+        {"ruleId": "si_find_rate", "difficulty": "hard"}
+      ]
+    }
+  },
+  "BCA": {
+    "label": "BCA",
+    "fullName": "BCA",
+    "blueprint": {
+      "number patterns": [
+        {"ruleId": "constant_difference", "difficulty": "easy"},
+        {"ruleId": "increasing_difference", "difficulty": "medium"},
+        {"ruleId": "perfect_squares", "difficulty": "medium"},
+        {"ruleId": "alternating_multiplier", "difficulty": "hard"}
+      ],
+      "percentages": [
+        {"ruleId": "pct_not_fresh", "difficulty": "easy"},
+        {"ruleId": "pct_after_addition", "difficulty": "medium"},
+        {"ruleId": "pct_reverse_find_count", "difficulty": "hard"}
+      ],
+      "work and time": [
+        {"ruleId": "wt_find_time", "difficulty": "easy"},
+        {"ruleId": "wt_find_taps", "difficulty": "medium"},
+        {"ruleId": "wt_different_glasses_taps", "difficulty": "hard"}
+      ],
+      "linear equations in two variables": [
+        {"ruleId": "le_bus_capacity", "difficulty": "easy"},
+        {"ruleId": "le_box_capacity", "difficulty": "easy"},
+        {"ruleId": "le_cashier_notes", "difficulty": "medium"},
+        {"ruleId": "le_notebook_pen_combo", "difficulty": "medium"},
+        {"ruleId": "le_notes_with_ratio", "difficulty": "hard"},
+        {"ruleId": "le_weight_with_ratio", "difficulty": "hard"}
+      ]
+    }
+  }
+}

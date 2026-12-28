@@ -1,6 +1,6 @@
 // Papers: blueprint -> sets of questions.
 //
-// A blueprint is { concept: { slots: [...] } } or { concept: [...] }, in paper order.
+// A blueprint is { concept: [slot, ...] }, in paper order.
 // A slot is { difficulty, count, ruleId }:
 //   with ruleId     always that question type
 //   without ruleId  any question type of that concept and difficulty
@@ -12,7 +12,6 @@ const { getType, listTypes } = require('./registry');
 const MAX_QUESTIONS = 60;
 const MAX_SETS = 26; // A to Z
 
-const slotsIn = value => (Array.isArray(value) ? value : (value && value.slots) || []);
 const countOf = slot => (slot.count === undefined ? 1 : slot.count);
 const setName = i => String.fromCharCode(65 + i);
 const signature = question => signatureOf(getType(question.typeId), question);
@@ -22,16 +21,16 @@ const poolFor = (concept, difficulty) =>
 
 /** One entry per question: { concept, difficulty, ruleId? }, in paper order. */
 function planOf(blueprint) {
-    return Object.entries(blueprint).flatMap(([concept, value]) =>
-        slotsIn(value).flatMap(slot =>
+    return Object.entries(blueprint).flatMap(([concept, slots]) =>
+        slots.flatMap(slot =>
             Array.from({ length: countOf(slot) }, () => ({ concept, difficulty: slot.difficulty, ruleId: slot.ruleId }))));
 }
 
 /** Problems in a blueprint, [] when every slot can be filled. */
 function checkBlueprint(blueprint) {
     const problems = [];
-    for (const [concept, value] of Object.entries(blueprint)) {
-        const slots = slotsIn(value);
+    for (const [concept, slots] of Object.entries(blueprint)) {
+        if (!Array.isArray(slots) || !slots.every(s => s !== null && typeof s === 'object')) return [`"${concept}" needs a list of questions`];
         if (!slots.length) problems.push(`"${concept}" has no questions: add a row or remove the concept`);
         for (const slot of slots) {
             const count = countOf(slot);
@@ -61,18 +60,11 @@ function checkBlueprint(blueprint) {
 /** A question as the app uses it. "source" is what the engine needs to vary it later. */
 function present(type, question, concept = type.concept) {
     const { text, options, correctLetter } = render(type, question);
-    const answer = question.options[question.correct];
-    // Some answers are a combination, not one number
-    const isMCQ = !('value' in answer);
     return {
         ruleId: type.id,
         concept,
         difficulty: question.difficulty,
         question: text,
-        answer: isMCQ ? null : answer.value,
-        isMCQ,
-        correctAnswer: isMCQ ? options[question.correct].text : null,
-        type: answer.kind || null,
         displayOptions: options,
         correctLetter,
         source: question

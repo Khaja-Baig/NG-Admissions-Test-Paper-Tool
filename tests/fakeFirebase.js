@@ -3,15 +3,20 @@
 // Data lives in memory, and any login token except "bad" is accepted.
 
 const path = require('path');
-const { schoolRuleMap, schoolLabels } = require('../data/schoolConfigs.json');
-const display = require('../data/displayConfig.json');
+const schools = require('../data/schools.json');
 
 const copy = v => JSON.parse(JSON.stringify(v));
-const data = { schools: new Map(), displayConfig: new Map([['main', copy(display)]]), questionTypes: new Map() };
-for (const [id, concepts] of Object.entries(schoolRuleMap)) {
+const isMap = v => v !== null && typeof v === 'object' && !Array.isArray(v);
+const mergeMaps = (old, change) => Object.entries(change).reduce((all, [k, v]) => ({ ...all, [k]: isMap(v) && isMap(all[k]) ? mergeMaps(all[k], v) : v }), old || {});
+const data = {
+    // As the first version of the tool saved it
+    displayConfig: new Map([['main', { conceptDisplayTitles: { percentages: 'Percentages' }, schoolFullNames: { SOP: 'School Of Programming' } }]]),
+    schools: new Map(), questionTypes: new Map()
+};
+for (const [id, { label, blueprint }] of Object.entries(schools)) {
     // Keys in alphabetical order, as Firestore returns them
-    const sorted = Object.fromEntries(Object.keys(concepts).sort().map(k => [k, { displayLabel: k, slots: concepts[k] }]));
-    data.schools.set(id, { label: schoolLabels[id], concepts: sorted });
+    const concepts = Object.fromEntries(Object.keys(blueprint).sort().map(k => [k, { displayLabel: k, slots: blueprint[k] }]));
+    data.schools.set(id, { label, concepts });
 }
 
 const db = {
@@ -26,7 +31,7 @@ const db = {
                 if (JSON.stringify(doc, (k, v) => (v === undefined ? '__undefined__' : v)).includes('__undefined__')) {
                     throw new Error('Firestore does not accept undefined');
                 }
-                data[name].set(id, copy(merge ? { ...data[name].get(id), ...doc } : doc));
+                data[name].set(id, copy(merge ? mergeMaps(data[name].get(id), doc) : doc));
             },
             delete: async () => { data[name].delete(id); }
         })

@@ -1,47 +1,28 @@
 {
-  "name": "project-admission-ng",
-  "version": "1.2.0",
-  "description": "NG Admissions Test Paper Tool — Rule Engine + API",
-  "main": "server/index.js",
+  "name": "test-paper-tool",
+  "version": "2.0.0",
+  "description": "Makes maths test papers in many sets, in English, Hindi and Marathi",
   "engines": {
     "node": ">=18.0.0"
   },
-  "directories": {
-    "test": "tests"
-  },
   "scripts": {
-    "test": "node tests/testRules.js",
-    "test:engine": "node tests/testEngine.js",
-    "test:api": "node tests/testAPI.js",
-    "test:rewire": "node tests/testRewire.js",
-    "test:admin": "node tests/testAdmin.js",
-    "test:all": "node tests/testEngine.js && node tests/testPapers.js && node tests/testAuthor.js && node tests/testRules.js && node tests/testAPI.js && node tests/testRewire.js && node tests/testAdmin.js",
-    "test:author": "node tests/testAuthor.js",
-    "test:papers": "node tests/testPapers.js",
     "start": "node server/index.js",
     "start:fake": "node -r ./tests/fakeFirebase.js -r ./tests/fakeClaude.js server/index.js",
-    "seed": "node scripts/seedFirestore.js",
-    "build": "npx esbuild rules/bundle-entry.js --bundle --outfile=rules-bundle.js --format=iife --global-name=RuleEngine"
+    "test": "node tests/run.js",
+    "seed": "node scripts/seedFirestore.js"
   },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Khaja-Baig/NG-Admissions-Test-Paper-Tool.git"
   },
-  "keywords": [],
-  "author": "",
   "license": "ISC",
-  "bugs": {
-    "url": "https://github.com/Khaja-Baig/NG-Admissions-Test-Paper-Tool/issues"
-  },
-  "homepage": "https://github.com/Khaja-Baig/NG-Admissions-Test-Paper-Tool#readme",
   "dependencies": {
     "@anthropic-ai/sdk": "^1.25.0",
-    "cors": "^2.8.6",
     "dotenv": "^17.3.1",
     "express": "^5.2.1",
     "express-rate-limit": "^8.2.1",
     "firebase-admin": "^13.6.1",
-    "helmet": "^8.1.0",
-    "winston": "^3.19.0"
-  }
+    "helmet": "^8.1.0"
+  },
+  "private": true
 }

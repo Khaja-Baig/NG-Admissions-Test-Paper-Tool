@@ -4,8 +4,6 @@
     "concept": "profit and loss",
     "name": "Profit & Loss — Simple CP vs SP",
     "description": "Bought at one price, sold at another. Profit or loss, and how much?",
-    "tags": ["profit", "loss", "cost price", "selling price"],
-    "gradeLevel": "5-7",
     "difficulties": { "easy": {} },
     "variables": {
       "name": { "pool": "names" },
@@ -34,8 +32,6 @@
     "concept": "profit and loss",
     "name": "Profit & Loss — Target Profit, Find SP",
     "description": "Find the selling price that gives a wanted profit.",
-    "tags": ["profit", "target", "selling price"],
-    "gradeLevel": "6-8",
     "difficulties": { "medium": {} },
     "variables": {
       "name": { "pool": "names" },
@@ -55,8 +51,6 @@
     "concept": "profit and loss",
     "name": "Profit & Loss — Bulk Buy",
     "description": "Bought by the kg, sold for one total. Find the profit or loss.",
-    "tags": ["profit", "bulk", "wholesale", "retail"],
-    "gradeLevel": "6-8",
     "difficulties": { "medium": {} },
     "variables": {
       "item": { "pick": ["oranges", "apples", "mangoes", "onions", "potatoes", "grapes", "tomatoes"] },
@@ -89,8 +83,6 @@
     "concept": "profit and loss",
     "name": "Profit & Loss — Split Selling",
     "description": "Some items sold at one price, the rest at another. Find the total profit or loss.",
-    "tags": ["profit", "loss", "split", "partial selling"],
-    "gradeLevel": "7-9",
     "difficulties": { "hard": {} },
     "variables": {
       "item": { "pick": [{ "one": "pen", "many": "pens" }, { "one": "notebook", "many": "notebooks" }, { "one": "cup", "many": "cups" }, { "one": "soap", "many": "soaps" }, { "one": "candle", "many": "candles" }] },

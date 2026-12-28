@@ -4,8 +4,6 @@
     "concept": "number patterns",
     "name": "Constant Difference Pattern",
     "description": "Consecutive terms differ by a fixed value. Find the next term.",
-    "tags": ["arithmetic", "sequence", "pattern"],
-    "gradeLevel": "5-7",
     "difficulties": {
       "easy":   { "start": { "int": [1, 20] },  "difference": { "int": [2, 5] },  "length": { "int": [4, 5], "keep": true } },
       "medium": { "start": { "int": [10, 50] }, "difference": { "int": [3, 9] },  "length": { "int": [4, 6], "keep": true } },
@@ -28,8 +26,6 @@
     "concept": "number patterns",
     "name": "Increasing Difference Pattern",
     "description": "The difference between terms grows by a fixed amount each time. Find the next term.",
-    "tags": ["increasing", "sequence", "pattern"],
-    "gradeLevel": "5-7",
     "difficulties": { "medium": {} },
     "variables": {
       "start": { "int": [1, 40] },
@@ -55,8 +51,6 @@
     "concept": "number patterns",
     "name": "Perfect Squares Pattern",
     "description": "Consecutive perfect squares. Find the next one.",
-    "tags": ["squares", "sequence", "pattern"],
-    "gradeLevel": "5-7",
     "difficulties": { "medium": {} },
     "variables": { "startBase": { "int": [1, 12], "more": [13, 32] }, "length": { "int": [4, 5], "keep": true } },
     "derive": {
@@ -74,8 +68,6 @@
     "concept": "number patterns",
     "name": "Alternating Multiplier Pattern",
     "description": "Two mixed sequences: odd places multiply by 2, even places by 3. Find the next term.",
-    "tags": ["alternating", "multiply", "pattern"],
-    "gradeLevel": "6-8",
     "difficulties": { "hard": {} },
     "variables": { "x1": { "int": [2, 15] }, "x2": { "int": [2, 12] } },
     "derive": { "sequence": "list(i, 0, 4, i % 2 == 0 ? x1 * 2 ^ (i / 2) : x2 * 3 ^ ((i - 1) / 2))", "secondTerm": "x2 * 3" },

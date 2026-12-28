@@ -26,7 +26,7 @@ const FIELDS = ['name', 'description', 'difficulties', 'variables', 'derive', 'c
 // ── What Claude is told ─────────────────────────────────────────────────────
 
 const example = id => {
-    const { id: _, concept, tags, gradeLevel, ...type } = getType(id);
+    const { id: _, concept, ...type } = getType(id);
     return JSON.stringify({ type }, null, 1);
 };
 

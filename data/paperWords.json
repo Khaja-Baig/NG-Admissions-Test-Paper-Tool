@@ -1,0 +1,64 @@
+{
+  "en": {
+    "examNames": {},
+    "schools": {},
+    "sheet": {
+      "instructions": "Instructions",
+      "rules": [
+        "All questions are multiple-choice.",
+        "Choose only one correct answer for each question.",
+        "Mark the correct answer on the OMR sheet."
+      ],
+      "page": "Page {page} of {pages}",
+      "solutions": "Solutions",
+      "name": "Name",
+      "roll": "Roll number"
+    }
+  },
+  "hi": {
+    "examNames": {
+      "NavGurukul": "नवगुरुकुल",
+      "Screening Test": "स्क्रीनिंग टेस्ट"
+    },
+    "schools": {
+      "SOP": "स्कूल ऑफ़ प्रोग्रामिंग",
+      "SOB": "स्कूल ऑफ़ बिज़नेस",
+      "SOF": "स्कूल ऑफ़ फ़ाइनेंस"
+    },
+    "sheet": {
+      "instructions": "निर्देश",
+      "rules": [
+        "सभी प्रश्न बहुविकल्पीय हैं।",
+        "हर प्रश्न के लिए केवल एक सही उत्तर चुनिए।",
+        "सही उत्तर को OMR शीट पर भरिए।"
+      ],
+      "page": "पृष्ठ {page} / {pages}",
+      "solutions": "हल",
+      "name": "नाम",
+      "roll": "रोल नंबर"
+    }
+  },
+  "mr": {
+    "examNames": {
+      "NavGurukul": "नवगुरुकुल",
+      "Screening Test": "स्क्रीनिंग टेस्ट"
+    },
+    "schools": {
+      "SOP": "स्कूल ऑफ प्रोग्रामिंग",
+      "SOB": "स्कूल ऑफ बिझनेस",
+      "SOF": "स्कूल ऑफ फायनान्स"
+    },
+    "sheet": {
+      "instructions": "सूचना",
+      "rules": [
+        "सर्व प्रश्न बहुपर्यायी आहेत.",
+        "प्रत्येक प्रश्नासाठी फक्त एकच बरोबर उत्तर निवडा.",
+        "बरोबर उत्तर OMR शीटवर भरा."
+      ],
+      "page": "पान {page} / {pages}",
+      "solutions": "उकल",
+      "name": "नाव",
+      "roll": "रोल नंबर"
+    }
+  }
+}

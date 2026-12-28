@@ -1,16 +1,16 @@
-// Tests for the question engine.   Run: npm run test:engine
+// Tests for the question engine.   Run: node tests/testEngine.js
 //
-// Correctness is checked against the original rule files in rules/, which were
-// written separately: each one re-checks the answers the new engine gives.
+// The first version of this tool had a program of its own for every question type. The
+// answers it confirmed are kept in originalAnswers.json, and must never change.
 
 const assert = require('assert');
 const { evaluate } = require('../engine/expression');
 const { generate, vary, render, checkType, solve, signatureOf, languagesOf, tryValues, stressType } = require('../engine');
 const { getType, listTypes } = require('../engine/registry');
-const { getRule, listRuleIds } = require('../rules/ruleRegistry');
+const originalAnswers = require('./originalAnswers.json');
 const { tellCount } = require('../engine/options');
 const words = require('../data/words.json');
-const { schoolRuleMap } = require('../data/schoolConfigs.json');
+const schools = require('../data/schools.json');
 
 const SAMPLES = 400;
 let passed = 0, failed = 0;
@@ -45,12 +45,9 @@ test('cannot reach JavaScript internals', () => {
 });
 
 console.log('\nQuestion types');
-test('all original question types are present', () => {
-    assert.deepStrictEqual(listTypes().map(t => t.id).sort(), listRuleIds().sort());
-});
 test('every slot in every school blueprint can be filled', () => {
-    for (const concepts of Object.values(schoolRuleMap)) {
-        for (const [concept, slots] of Object.entries(concepts)) {
+    for (const { blueprint } of Object.values(schools)) {
+        for (const [concept, slots] of Object.entries(blueprint)) {
             for (const { ruleId, difficulty } of slots) {
                 assert.strictEqual(getType(ruleId).concept, concept, ruleId);
                 generate(getType(ruleId), { difficulty });
@@ -62,36 +59,26 @@ for (const type of listTypes()) {
     test(`${type.id} passes its own check`, () => assert.deepStrictEqual(checkType(type), []));
 }
 
-// What the original validate() needs, where the names differ
-const toOldQuestion = {
-    le_cashier_notes: s => ({ note1: s.money.a, note2: s.money.b, ...s }),
-    le_notes_with_ratio: s => ({ note1: s.money.a, note2: s.money.b, ...s }),
-    le_weight_with_ratio: s => ({ ...s.sacks, ...s }),
+console.log('\nAnswers');
+test('the same answers as the first version of the tool', () => {
+    for (const [id, questions] of Object.entries(originalAnswers)) {
+        for (const { values, answer } of questions) assert.deepStrictEqual(solve(getType(id), values).answer, answer, `${id} ${JSON.stringify(values)}`);
+    }
+});
+// The first version only knew one fixed sequence for these two
+const nextTerm = {
+    increasing_difference: s => {
+        const d = s.slice(1).map((v, i) => v - s[i]);
+        return s.at(-1) + d.at(-1) + (d[1] - d[0]);
+    },
+    perfect_squares: s => (Math.sqrt(s.at(-1)) + 1) ** 2
 };
-const toOldAnswer = {
-    le_cashier_notes: a => ({ count1: a.x, count2: a.y }),
-    le_notebook_pen_combo: a => ({ notebooks: a.x, pens: a.y }),
-};
-console.log('\nAnswers agree with the original rules');
-for (const type of listTypes()) {
-    // The original only knows its one fixed sequence, so these are worked out here
-    const own = {
-        increasing_difference: s => {
-            const d = s.sequence.slice(1).map((v, i) => v - s.sequence[i]);
-            return s.sequence.at(-1) + d.at(-1) + (d[1] - d[0]);
-        },
-        perfect_squares: s => (Math.sqrt(s.sequence.at(-1)) + 1) ** 2,
-    }[type.id];
-    test(type.id, () => eachQuestion(type, q => {
-        const { scope } = solve(type, q.values);
-        const answer = answerOf(q);
-        if (own) return assert.strictEqual(answer.value, own(scope));
-        const old = (toOldQuestion[type.id] || (s => s))(scope);
-        const oldAnswer = (toOldAnswer[type.id] || (a => a.value))(answer);
-        assert(getRule(type.id).validate(old, oldAnswer), `${JSON.stringify(scope)} -> ${JSON.stringify(answer)}`);
-        if (scope.type) assert.strictEqual(answer.kind, scope.type);
-    }));
+for (const [id, next] of Object.entries(nextTerm)) {
+    test(id, () => eachQuestion(getType(id), q => assert.strictEqual(answerOf(q).value, next(solve(getType(id), q.values).scope.sequence))));
 }
+test('every question type is covered by one of these', () => {
+    for (const { id } of listTypes()) assert(originalAnswers[id] || nextTerm[id], id);
+});
 
 console.log('\nOptions');
 test('four different options, all positive, one correct', () => {
