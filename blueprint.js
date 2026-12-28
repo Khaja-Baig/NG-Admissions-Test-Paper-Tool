@@ -1,16 +1,18 @@
 // ============================================================================
-// BLUEPRINT EDITOR (in the Admin tab)
+// BLUEPRINT EDITOR (Setup > Schools and blueprints)
 // ============================================================================
 // Edits a copy in "blueprintDraft" and sends it to the server on save.
 
-let blueprintDraft = [];  // [{ concept, label, slots: [{ ruleId, difficulty, count }] }]
+let blueprintChanged = false;
+let editingSchool = null; // its code, or null for a new school
+let blueprintDraft = [];  // [{ concept, slots: [{ ruleId, difficulty, count }] }]
 
 const DIFFICULTIES = ['easy', 'medium', 'hard'];
-const typesOf = concept => adminRulesCache.filter(r => r.concept === concept);
-const allConcepts = () => [...new Set([...adminRulesCache.map(r => r.concept), ...blueprintDraft.map(c => c.concept)])];
+const typesOf = concept => questionTypes.filter(r => r.concept === concept);
+const allConcepts = () => [...new Set([...questionTypes.map(r => r.concept), ...blueprintDraft.map(c => c.concept)])];
 
 function difficultiesOf(concept, ruleId) {
-    const types = ruleId ? adminRulesCache.filter(r => r.id === ruleId) : typesOf(concept);
+    const types = ruleId ? questionTypes.filter(r => r.id === ruleId) : typesOf(concept);
     const found = new Set(types.flatMap(t => t.difficulties));
     return [...DIFFICULTIES.filter(d => found.has(d)), ...[...found].filter(d => !DIFFICULTIES.includes(d))];
 }
@@ -18,7 +20,6 @@ function difficultiesOf(concept, ruleId) {
 function loadBlueprint(concepts) {
     blueprintDraft = Object.entries(concepts || {}).map(([concept, c]) => ({
         concept,
-        label: c.displayLabel || conceptTitle(concept),
         slots: (c.slots || []).map(s => ({ ruleId: s.ruleId || '', difficulty: s.difficulty, count: s.count || 1 }))
     }));
     renderBlueprint();
@@ -29,11 +30,11 @@ function renderBlueprint() {
         `<option value="${escapeHtml(value)}" ${value === selected ? 'selected' : ''}>${escapeHtml(text)}</option>`;
     const used = blueprintDraft.map(c => c.concept);
 
-    document.getElementById('adminConceptsList').innerHTML = blueprintDraft.map((c, i) => {
+    document.getElementById('blueprintConcepts').innerHTML = blueprintDraft.map((c, i) => {
         // Types fixed in older blueprints may belong to another concept
         const own = typesOf(c.concept);
         const rows = c.slots.map((s, j) => {
-            const types = own.some(t => t.id === s.ruleId) ? own : [...own, ...adminRulesCache.filter(t => t.id === s.ruleId)];
+            const types = own.some(t => t.id === s.ruleId) ? own : [...own, ...questionTypes.filter(t => t.id === s.ruleId)];
             return `
             <div class="admin-slot-row">
                 <select aria-label="Question type" onchange="editSlot(${i}, ${j}, 'ruleId', this.value)">
@@ -47,15 +48,13 @@ function renderBlueprint() {
                 <button class="icon danger" aria-label="Remove row" onclick="removeSlot(${i}, ${j})">✕</button>
             </div>`;
         }).join('');
-        const total = c.slots.reduce((n, s) => n + s.count, 0);
         return `
         <div class="admin-concept-block">
             <div class="admin-concept-block-header">
                 <select aria-label="Concept" onchange="changeConcept(${i}, this.value)">
                     ${allConcepts().filter(k => k === c.concept || !used.includes(k)).map(k => option(k, conceptTitle(k), c.concept)).join('')}
                 </select>
-                <input type="text" aria-label="Name on screen" value="${escapeHtml(c.label)}" onchange="blueprintDraft[${i}].label = this.value.trim()">
-                <span class="concept-total">${total} ${total === 1 ? 'question' : 'questions'}</span>
+                <span class="concept-total"></span>
                 <button class="icon" aria-label="Move up" ${i ? '' : 'disabled'} onclick="moveConcept(${i}, -1)">↑</button>
                 <button class="icon" aria-label="Move down" ${i < blueprintDraft.length - 1 ? '' : 'disabled'} onclick="moveConcept(${i}, 1)">↓</button>
                 <button class="icon danger" aria-label="Remove concept" onclick="removeConcept(${i})">✕</button>
@@ -65,80 +64,160 @@ function renderBlueprint() {
         </div>`;
     }).join('');
 
-    const total = blueprintDraft.reduce((n, c) => n + c.slots.reduce((m, s) => m + s.count, 0), 0);
-    document.getElementById('blueprintTotal').textContent = `${total} questions`;
+    showTotals();
     document.getElementById('addConceptBtn').disabled = allConcepts().every(k => used.includes(k));
+}
+
+function showTotals() {
+    const count = c => c.slots.reduce((n, s) => n + s.count, 0);
+    document.querySelectorAll('.concept-total').forEach((el, i) => { el.textContent = plural(count(blueprintDraft[i]), 'question'); });
+    document.getElementById('blueprintTotal').textContent = plural(blueprintDraft.reduce((n, c) => n + count(c), 0), 'question');
+}
+
+/** Shows a change, and keeps the keyboard where it was. */
+function blueprintEdited() {
+    blueprintChanged = true;
+    const fields = () => [...document.querySelectorAll('#blueprintConcepts :is(select, input, button)')];
+    const at = fields().indexOf(document.activeElement);
+    renderBlueprint();
+    if (at >= 0 && fields()[at]) fields()[at].focus();
 }
 
 function editSlot(i, j, field, value) {
     const { concept, slots } = blueprintDraft[i];
     slots[j][field] = value;
+    if (field === 'count') {
+        // Drawing the rows again here would lose a click on a button
+        blueprintChanged = true;
+        showTotals();
+        return;
+    }
     const levels = difficultiesOf(concept, slots[j].ruleId);
     if (!levels.includes(slots[j].difficulty)) slots[j].difficulty = levels[0];
-    renderBlueprint();
+    blueprintEdited();
 }
 
 function addSlot(i) {
     const { concept, slots } = blueprintDraft[i];
     slots.push({ ruleId: '', difficulty: difficultiesOf(concept, '')[0], count: 1 });
-    renderBlueprint();
+    blueprintEdited();
 }
 
 function removeSlot(i, j) {
     blueprintDraft[i].slots.splice(j, 1);
-    renderBlueprint();
+    blueprintEdited();
 }
 
-function adminAddConcept() {
+function addConcept() {
     const used = blueprintDraft.map(c => c.concept);
     const concept = allConcepts().find(k => !used.includes(k));
-    blueprintDraft.push({ concept, label: conceptTitle(concept), slots: [] });
+    blueprintDraft.push({ concept, slots: [] });
     addSlot(blueprintDraft.length - 1);
 }
 
 function changeConcept(i, concept) {
-    blueprintDraft[i] = { concept, label: conceptTitle(concept), slots: [] };
+    blueprintDraft[i] = { concept, slots: [] };
     addSlot(i);
 }
 
 function removeConcept(i) {
     blueprintDraft.splice(i, 1);
-    renderBlueprint();
+    blueprintEdited();
 }
 
 function moveConcept(i, by) {
     const [moved] = blueprintDraft.splice(i, 1);
     blueprintDraft.splice(i + by, 0, moved);
-    renderBlueprint();
+    blueprintEdited();
 }
 
-async function adminSaveSchool() {
-    const schoolId = document.getElementById('adminSchoolId').value.trim().toUpperCase();
-    const label = document.getElementById('adminSchoolLabel').value.trim();
-    const fullName = document.getElementById('adminSchoolFullName').value.trim();
-    if (!schoolId) { adminToast('Give the school a short code', 'error'); return; }
-    if (!label) { adminToast('Give the school a name', 'error'); return; }
+/** A new school often has nearly the same blueprint as another one. */
+function copyBlueprint(school) {
+    loadBlueprint(school ? schoolConfigs[school] : {});
+    blueprintChanged = true;
+}
+
+// ---- Schools ----
+
+function renderSchools() {
+    document.getElementById('schoolList').innerHTML = schools.map(({ id, label }) => {
+        const plan = planFor(id);
+        return `
+            <div class="type-row">
+                <div><b>${escapeHtml(label)}</b>
+                    <p class="hint">${plural(plan.reduce((n, p) => n + p.count, 0), 'question')}: ${plan.map(p => escapeHtml(conceptTitle(p.concept))).join(', ')}</p></div>
+                <a class="button small" href="#setup/school/${id}" aria-label="Edit ${escapeHtml(label)}">Edit</a>
+                <button class="small danger" onclick="deleteSchool('${id}')" aria-label="Delete ${escapeHtml(label)}">Delete</button>
+            </div>`;
+    }).join('') || '<p class="hint">No schools yet.</p>';
+}
+
+function openSchool(id) {
+    editingSchool = schoolConfigs[id] ? id : null;
+    document.getElementById('editorTitle').textContent = editingSchool ? schoolLabel(id) : 'Add school';
+    document.getElementById('schoolCode').value = editingSchool || '';
+    document.getElementById('schoolCode').disabled = Boolean(editingSchool);
+    document.getElementById('schoolName').value = editingSchool ? schoolFullName(id) : '';
+    document.getElementById('copyFromField').hidden = Boolean(editingSchool);
+    document.getElementById('copyFrom').innerHTML = '<option value="">Nothing, start empty</option>'
+        + schools.map(s => `<option value="${s.id}">${escapeHtml(s.label)}</option>`).join('');
+    loadBlueprint(editingSchool ? schoolConfigs[id] : {});
+}
+
+async function saveSchool() {
+    const code = document.getElementById('schoolCode').value.trim().toUpperCase();
+    const fullName = document.getElementById('schoolName').value.trim();
+    if (!fullName) return toast('Give the school a name.', 'error');
+    if (!/^[A-Z0-9_]+$/.test(code)) return toast('Give the school a short code of letters and numbers, such as SOE.', 'error');
+    if (!editingSchool && schoolConfigs[code]) return toast(`There is already a school with the code ${code}.`, 'error');
 
     const concepts = Object.fromEntries(blueprintDraft.map(c => [c.concept, {
-        displayLabel: c.label || conceptTitle(c.concept),
+        displayLabel: conceptTitle(c.concept),
         slots: c.slots.map(({ ruleId, difficulty, count }) => ({ difficulty, count, ...(ruleId && { ruleId }) }))
     }]));
-
+    // The name in lists follows from the other two
+    const label = fullName.toUpperCase() === code ? fullName : `${fullName} (${code})`;
     try {
-        const res = await adminFetch(`${API}/api/admin/schools/${schoolId}`, {
-            method: 'PUT',
-            body: JSON.stringify({ label, fullName: fullName || label, concepts })
-        });
-        const data = await res.json();
-        if (!res.ok) {
-            adminToast(data.error || 'Failed to save', 'error');
-            return;
-        }
-        adminToast(`School "${schoolId}" saved`);
-        adminCloseEditor();
-        await loadAdminData();
-        await reloadMainCaches();
+        await adminJson(`/api/admin/schools/${code}`, { method: 'PUT', body: JSON.stringify({ label, fullName, concepts }) });
+        await loadServerData();
+        blueprintChanged = false;
+        goTo('#setup');
+        toast(`${label} saved`);
     } catch (e) {
-        adminToast('Save failed: ' + e.message, 'error');
+        toast(e.message, 'error');
+    }
+}
+
+async function deleteSchool(id) {
+    if (!confirm(`Delete ${schoolLabel(id)} and its blueprint for everyone? This cannot be undone.`)) return;
+    try {
+        await adminJson(`/api/admin/schools/${id}`, { method: 'DELETE' });
+        await loadServerData();
+        renderSchools();
+        toast('School deleted');
+    } catch (e) {
+        toast(e.message, 'error');
+    }
+}
+
+// ---- The Setup screen ----
+
+async function showSetup(section, id) {
+    document.querySelectorAll('.subtab').forEach(b =>
+        b.classList.toggle('active', b.dataset.section === (section === 'questions' ? 'questions' : 'schools')));
+    document.querySelectorAll('.admin-part').forEach(p => { p.hidden = p.id !== `setup-${section}`; });
+    if (section === 'schools') renderSchools();
+    if (section === 'school') openSchool(id);
+    if (section === 'questions') renderTypes();
+    try {
+        const health = await getJson('/api/health');
+        showPageMessage(health.dataSource && health.dataSource.source === 'json'
+            ? 'The database cannot be reached, so changes in Setup cannot be saved now.' : '');
+        if (aiReady !== Boolean(health.ai)) {
+            aiReady = Boolean(health.ai);
+            if (section === 'questions') renderTypes();
+        }
+    } catch (e) {
+        toast(e.message, 'error');
     }
 }

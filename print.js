@@ -78,17 +78,17 @@ const ENGLISH_SHEET = {
 
 /** Everything on a paper besides its questions. What has no translation stays in English. */
 function wordsFor(lang) {
-    const t = (cachedDisplayConfig.translations || {})[lang] || {};
+    const t = (displayConfig.translations || {})[lang] || {};
     const { institution, examTitle } = getPdfSettings();
     const exam = text => (t.examNames || {})[text] || text;
     return {
         lang,
         sheet: t.sheet || ENGLISH_SHEET,
         examName: [institution, examTitle].filter(Boolean).map(exam).join(' – '),
-        school: id => (t.schools || {})[id] || schoolFullNames[id] || id,
+        school: id => (t.schools || {})[id] || schoolFullName(id),
         concept: key => (t.concepts || {})[key] || {
-            title: conceptDisplayTitles[key] || key,
-            explanation: conceptExplanations[key] || []
+            title: conceptTitle(key),
+            explanation: (displayConfig.conceptExplanations || {})[key] || []
         }
     };
 }
@@ -102,7 +102,7 @@ function questionBlock(q, number) {
 }
 
 /** @param {string[]} heading  lines at the top of the first page */
-function paperSheet(heading, footer, questions, words = wordsFor('en')) {
+function paperSheet(heading, footer, questions, words) {
     const blocks = [
         headerBlock(heading),
         {
@@ -137,7 +137,7 @@ function answerKeySheet(heading, footer, sets) {
     for (let from = 0; from < count; from += ROWS) {
         const rows = Array.from({ length: Math.min(ROWS, count - from) }, (_, i) => from + i);
         blocks.push({
-            html: `<table class="key"><tr><th>Q</th>${sets.map(s => `<th>${s.name ? `Set ${escapeHtml(s.name)}` : 'Answer'}</th>`).join('')}</tr>
+            html: `<table class="key"><tr><th>Q</th>${sets.map(s => `<th>Set ${escapeHtml(s.name)}</th>`).join('')}</tr>
                 ${rows.map(i => `<tr><th>${i + 1}</th>${sets.map(s => `<td>${s.questions[i] ? s.questions[i].correctLetter : ''}</td>`).join('')}</tr>`).join('')}</table>`
         });
     }
@@ -155,14 +155,16 @@ function fitOptions(el) {
     }
 }
 
-/** Uses slightly tighter spacing for every sheet when that saves paper. */
+/** Uses slightly tighter spacing for every sheet when that saves paper.
+ * @returns {number} pages with something on them */
 function layOut(doc, sheets, twoSided) {
     const pagesWith = compact => {
         doc.body.className = compact ? 'compact' : '';
         return fillPages(doc, sheets, twoSided);
     };
     const normal = pagesWith(false);
-    if (pagesWith(true) >= normal) pagesWith(false);
+    const tight = pagesWith(true);
+    return tight < normal ? tight : pagesWith(false);
 }
 
 /** @returns {number} pages with something on them */
@@ -207,40 +209,99 @@ function fillPages(doc, sheets, twoSided) {
     return total;
 }
 
-// ---- The print view ----
+// ---- The heading, kept in this browser ----
 
-let printView = null; // { title, build }
+const DEFAULT_PDF_SETTINGS = { institution: 'NavGurukul', examTitle: 'Screening Test' };
 
-/** @param {Function} build  makes the sheets, again when the heading changes */
-function showPrintView(title, build) {
-    printView = { title, build };
-    document.getElementById('twoSidedField').hidden = build().length < 2;
-    document.getElementById('printTitle').textContent = title;
-    document.getElementById('printView').showModal();
-    const frame = document.getElementById('printFrame');
-    const doc = frame.contentDocument;
-    doc.open();
-    doc.write(`<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>${escapeHtml(title)}</title><style>${PRINT_CSS}</style></head><body></body></html>`);
-    doc.close();
+function getPdfSettings() {
+    try {
+        return { ...DEFAULT_PDF_SETTINGS, ...JSON.parse(localStorage.getItem('pdfSettings') || '{}') };
+    } catch {
+        return { ...DEFAULT_PDF_SETTINGS };
+    }
+}
+
+function savePdfSettings() {
+    const value = id => document.getElementById(id).value.trim();
+    localStorage.setItem('pdfSettings', JSON.stringify({ institution: value('pdfInstitution'), examTitle: value('pdfExamTitle') }));
     refreshPrintView();
 }
 
-function refreshPrintView() {
-    if (!printView) return;
+// ---- The print view ----
+
+const LANGUAGES = { en: 'English', hi: 'हिन्दी', mr: 'मराठी' };
+const LANGUAGE_FILE_NAMES = { en: 'English', hi: 'Hindi', mr: 'Marathi' };
+
+let printView = null; // { title }, the name of the PDF
+
+function openPrint() {
+    const paper = activePaper();
+    const tick = (name, value, text, on) =>
+        `<label class="inline"><input type="checkbox" name="${name}" value="${value}" ${on ? 'checked' : ''} onchange="refreshPrintView()"> ${text}</label>`;
+    document.getElementById('printSets').innerHTML = paper.sets.map((s, i) => tick('printSet', i, s.name, true)).join('');
+    document.getElementById('printLangs').innerHTML =
+        Object.entries(LANGUAGES).map(([lang, name]) => tick('printLang', lang, name, lang === paperLang)).join('');
+    document.querySelector('[name=printWhat][value=papers]').checked = true;
+    const { institution, examTitle } = getPdfSettings();
+    document.getElementById('pdfInstitution').value = institution;
+    document.getElementById('pdfExamTitle').value = examTitle;
+    document.getElementById('printOptions').open = innerWidth > 800;
+
+    document.getElementById('printView').showModal();
     const doc = document.getElementById('printFrame').contentDocument;
-    layOut(doc, printView.build(), document.getElementById('printTwoSided').checked);
-    // Fit the page to a narrow screen; printing is not affected
-    const width = doc.querySelector('.page').offsetWidth + 24;
-    doc.documentElement.style.zoom = '';
-    const zoom = Math.min(1, doc.documentElement.clientWidth / width);
-    let style = doc.getElementById('fit');
-    if (!style) {
-        style = doc.createElement('style');
-        style.id = 'fit';
-        doc.head.append(style);
+    doc.open();
+    doc.write(`<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Pages</title><style>${PRINT_CSS}</style><style id="fit"></style></head><body></body></html>`);
+    doc.close();
+    return refreshPrintView();
+}
+
+const ticked = name => [...document.querySelectorAll(`[name=${name}]:checked`)].map(el => el.value);
+
+async function refreshPrintView() {
+    const paper = activePaper();
+    const key = ticked('printWhat')[0] === 'key';
+    const sets = ticked('printSet').map(i => paper.sets[i]);
+    const langs = key ? ['en'] : ticked('printLang');
+    document.getElementById('printLangField').hidden = key;
+    document.getElementById('twoSidedField').hidden = key || sets.length * langs.length < 2;
+
+    try {
+        for (const lang of langs) await translateQuestions(sets.flatMap(s => s.questions), lang);
+    } catch (e) {
+        // Not possible in this language: take the tick away again
+        document.querySelectorAll('[name=printLang]').forEach(el => { if (el.value !== 'en') el.checked = false; });
+        toast(e.message, 'error');
+        return refreshPrintView();
     }
+
+    const sheets = key ? answerKey(paper, sets) : langs.flatMap(lang => sets.map(s => setSheet(paper, s, lang)));
+    const setNames = sets.length === paper.sets.length ? (sets.length > 1 ? 'All sets' : `Set ${sets[0].name}`) : `Set ${sets.map(s => s.name).join(', ')}`;
+    const langNames = langs.join() === 'en' ? '' : ` (${langs.map(l => LANGUAGE_FILE_NAMES[l]).join(', ')})`;
+    printView = { title: `${paper.name} - ${key ? 'Answer key' : setNames + langNames}`.replace(/[\\/:*?"<>|]/g, '-') };
+
+    const doc = document.getElementById('printFrame').contentDocument;
+    const pages = sheets.length ? layOut(doc, sheets, document.getElementById('printTwoSided').checked) : 0;
+    if (!pages) doc.body.innerHTML = '';
+    document.getElementById('printNow').disabled = !pages;
+    document.getElementById('printTitle').textContent = pages
+        ? (key ? `Answer key: ${plural(pages, 'page')}` : `${plural(sheets.length, 'paper')}, ${plural(pages, 'page')}`)
+        : 'Choose at least one set and one language';
+    fitToScreen(doc);
+}
+
+/** Fits the page to a narrow screen; printing is not affected. */
+function fitToScreen(doc) {
+    const page = doc.querySelector('.page');
+    if (!page) return;
+    const style = doc.getElementById('fit');
+    style.textContent = '';
+    const zoom = Math.min(1, doc.documentElement.clientWidth / (page.offsetWidth + 24));
     style.textContent = `@media screen { body { zoom: ${zoom}; } }`;
 }
+
+window.addEventListener('resize', () => {
+    if (document.getElementById('printView').open) fitToScreen(document.getElementById('printFrame').contentDocument);
+});
 
 function printPages() {
     // Browsers suggest the page title as the name of the PDF
@@ -250,50 +311,20 @@ function printPages() {
     setTimeout(() => { document.title = title; }, 1000);
 }
 
-// ---- Buttons ----
+// ---- Sheets of a paper ----
 
-const fileTitle = text => text.replace(/[\\/:*?"<>|]/g, '-');
-
-const LANGUAGE_NAMES = { hi: ' (Hindi)', mr: ' (Marathi)' };
-
-function printPaper(allSets) {
-    const paper = activePaper();
-    const sets = allSets ? paper.sets : [paper.sets[activeSetIndex]];
-    showPrintView(
-        fileTitle(`${paper.name} - ${allSets ? 'All sets' : `Set ${sets[0].name}`}${LANGUAGE_NAMES[paperLang] || ''}`),
-        () => {
-            const words = wordsFor(paperLang);
-            return sets.map(s => paperSheet(
-                [words.examName, words.school(paper.school), `${paper.school} - ${s.name}`],
-                `${paper.school} - ${s.name}`,
-                s.questions.map(q => inLanguage(q, paperLang)),
-                words
-            ));
-        }
-    );
+function setSheet(paper, set, lang) {
+    const words = wordsFor(lang);
+    // An empty paper that someone filled has no school
+    const name = `${paper.school || paper.name} - ${set.name}`;
+    return paperSheet(
+        [words.examName, paper.school && words.school(paper.school), name],
+        name, set.questions.map(q => inLanguage(q, lang)), words);
 }
 
 /** The same key fits every language: the numbers and the order of options do not change. */
-function printAnswerKey() {
-    const paper = activePaper();
-    showPrintView(fileTitle(`${paper.name} - Answer key`), () => {
-        const { examName, school } = wordsFor('en');
-        return [answerKeySheet([examName, school(paper.school), 'Answer Key', paper.name], `${paper.name} - Answer key`, paper.sets)];
-    });
-}
-
-/** Questions from the Generate tab, with their answers on a last page of their own. */
-function printGenerated() {
-    const questions = window.generatedQuestionsRaw || [];
-    if (!questions.length) return;
-    const { concept, school } = questions[0];
-    const title = conceptDisplayTitles[concept] || concept;
-    showPrintView(fileTitle(`${title} - ${questions.length} questions`), () => {
-        const words = wordsFor('en');
-        const heading = [words.examName, words.school(school)];
-        return [
-            paperSheet([...heading, title], title, questions, words),
-            answerKeySheet([...heading, `${title}: Answer Key`], `${title} - Answer key`, [{ questions }])
-        ];
-    });
+function answerKey(paper, sets) {
+    if (!sets.length) return [];
+    const { examName, school } = wordsFor('en');
+    return [answerKeySheet([examName, paper.school && school(paper.school), 'Answer Key', paper.name], `${paper.name} - Answer key`, sets)];
 }

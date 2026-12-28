@@ -1,5 +1,5 @@
 // ============================================================================
-// QUESTION TYPES (in the Admin tab)
+// QUESTION TYPES (Setup > Question types)
 // ============================================================================
 // Lists every question type, and makes new ones with Claude: the server writes and
 // checks a draft, and a person looks at examples in each language and approves it.
@@ -11,27 +11,31 @@ let aiLang = 'en';
 const NEW_CONCEPT = '__new__';
 const AI_LANGUAGES = { en: 'English', hi: 'हिन्दी', mr: 'मराठी' };
 
-async function adminJson(path, options) {
-    const res = await adminFetch(`${API}${path}`, options);
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || 'Something went wrong. Try again.');
-    return data;
-}
-
 // ---- The list ----
 
 function renderTypes() {
-    const concepts = [...new Set(adminRulesCache.map(r => r.concept))];
+    const concepts = [...new Set(questionTypes.map(r => r.concept))];
+    const open = new Set([...document.querySelectorAll('#typeList details[open]')].map(d => d.dataset.concept));
     document.getElementById('typeList').innerHTML = concepts.map(concept => `
-        <h3>${escapeHtml(conceptTitle(concept))}</h3>
-        ${typesOf(concept).map(t => `
-            <div class="type-row">
-                <div>${escapeHtml(t.name)} ${t.added ? '<span class="badge">Made with AI</span>' : ''}
-                    <p class="hint">${escapeHtml(t.description || '')}</p></div>
-                <span class="hint">${t.difficulties.map(escapeHtml).join(', ')}</span>
-                <button class="small" onclick="showTypeExample('${escapeHtml(t.id)}', this)">Example</button>
-                ${t.added ? `<button class="small danger" onclick="deleteType('${escapeHtml(t.id)}')">Delete</button>` : ''}
-            </div>`).join('')}`).join('');
+        <details data-concept="${escapeHtml(concept)}" ${open.has(concept) ? 'open' : ''}>
+            <summary><b>${escapeHtml(conceptTitle(concept))}</b> <span class="hint">${plural(typesOf(concept).length, 'type')}</span></summary>
+            ${typesOf(concept).map(t => `
+                <div class="type-row">
+                    <div>${escapeHtml(t.name)} ${t.added ? '<span class="badge">Made with AI</span>' : ''}
+                        <p class="hint">${escapeHtml(t.description || '')}</p></div>
+                    <span class="hint">${t.difficulties.map(escapeHtml).join(', ')}</span>
+                    <button class="small" onclick="showTypeExample('${escapeHtml(t.id)}', this)">Example</button>
+                    ${t.added ? `<button class="small danger" onclick="deleteType('${escapeHtml(t.id)}')">Delete</button>` : ''}
+                </div>`).join('')}
+            <div class="concept-words">
+                <label>Title on English papers
+                    <input type="text" maxlength="100" value="${escapeHtml(conceptTitle(concept))}"></label>
+                <label>Explanation before the questions, on English papers
+                    <textarea rows="5">${escapeHtml(((displayConfig.conceptExplanations || {})[concept] || []).join('\n'))}</textarea></label>
+                <p class="hint">Without an explanation, the title is not printed. Hindi and Marathi papers have their own text.</p>
+                <button class="small" onclick="saveConceptWords(this)">Save title and explanation</button>
+            </div>
+        </details>`).join('');
 
     document.getElementById('aiMissing').hidden = aiReady;
     document.getElementById('aiForm').hidden = !aiReady;
@@ -43,6 +47,27 @@ function renderTypes() {
     aiConceptChanged();
 }
 
+async function saveConceptWords(button) {
+    const box = button.closest('details');
+    const { concept } = box.dataset;
+    const title = box.querySelector('input').value.trim() || concept;
+    const text = box.querySelector('textarea').value.trimEnd();
+    try {
+        await adminJson('/api/admin/display-config', {
+            method: 'PUT',
+            body: JSON.stringify({
+                conceptDisplayTitles: { ...displayConfig.conceptDisplayTitles, [concept]: title },
+                conceptExplanations: { ...displayConfig.conceptExplanations, [concept]: text ? text.split('\n') : [] }
+            })
+        });
+        await loadServerData();
+        renderTypes();
+        toast('Saved');
+    } catch (e) {
+        toast(e.message, 'error');
+    }
+}
+
 async function showTypeExample(id, button) {
     try {
         const { question } = await postJson(`/api/rules/${id}/generate`, {});
@@ -51,24 +76,23 @@ async function showTypeExample(id, button) {
         if (old) old.remove();
         row.insertAdjacentHTML('beforeend', `
             <div class="type-example"><p>${escapeHtml(question.question)}</p>
-            <div class="pq-options long">${question.displayOptions.map(o =>
-                `<span class="${o.letter === question.correctLetter ? 'correct' : ''}">${o.letter}) ${escapeHtml(o.text)}</span>`).join('')}</div></div>`);
+            ${optionsHtml(question, true)}</div>`);
         button.textContent = 'Another';
     } catch (e) {
-        adminToast(e.message, 'error');
+        toast(e.message, 'error');
     }
 }
 
 async function deleteType(id) {
-    const type = adminRulesCache.find(t => t.id === id);
+    const type = questionTypes.find(t => t.id === id);
     if (!confirm(`Delete "${type.name}"? Papers that already use it can still be printed in English, but not changed or translated.`)) return;
     try {
         await adminJson(`/api/admin/question-types/${id}`, { method: 'DELETE' });
-        adminToast('Question type deleted');
-        await loadAdminData();
-        await reloadMainCaches();
+        toast('Question type deleted');
+        await loadServerData();
+        renderTypes();
     } catch (e) {
-        adminToast(e.message, 'error');
+        toast(e.message, 'error');
     }
 }
 
@@ -82,14 +106,14 @@ function aiCreate() {
     const chosen = document.getElementById('aiConcept').value;
     const concept = chosen === NEW_CONCEPT ? document.getElementById('aiNewConcept').value.trim() : chosen;
     const request = document.getElementById('aiRequest').value.trim();
-    if (!concept) return adminToast('Give the new concept a name.', 'error');
-    if (!request) return adminToast('Describe the question, or paste a sample.', 'error');
+    if (!concept) return toast('Give the new concept a name.', 'error');
+    if (!request) return toast('Describe the question, or paste a sample.', 'error');
     return aiRun({ concept, request });
 }
 
 function aiChange() {
     const request = document.getElementById('aiChangeText').value.trim();
-    if (!request) return adminToast('Write what should change.', 'error');
+    if (!request) return toast('Write what should change.', 'error');
     return aiRun({ from: aiJob, request });
 }
 
@@ -172,7 +196,7 @@ async function aiMoreExamples() {
         renderDraft();
         document.getElementById('aiChangeText').value = typed;
     } catch (e) {
-        adminToast(e.message, 'error');
+        toast(e.message, 'error');
     }
 }
 
@@ -187,12 +211,11 @@ async function aiApprove() {
         const saved = await adminJson(`/api/admin/question-types/drafts/${aiJob}/approve`, { method: 'POST' });
         aiDiscard();
         document.getElementById('aiRequest').value = '';
-        await loadAdminData();
-        await reloadMainCaches();
-        renderTypes(); // with the name of a new concept
-        adminToast(`"${saved.name}" is ready. Add it to a school's blueprint to use it.`);
+        await loadServerData();
+        renderTypes();
+        toast(`"${saved.name}" is ready. Add it to a school's blueprint to use it.`);
     } catch (e) {
         document.getElementById('aiApproveBtn').disabled = false;
-        adminToast(e.message, 'error');
+        toast(e.message, 'error');
     }
 }

@@ -110,7 +110,7 @@ app.use((req, res, next) => {
 
 // ── Static files (serve the browser app) ────────────────────────────────────
 // Only these files: the folder also holds server code and may hold private keys
-const BROWSER_FILES = ['app.html', 'styles.css', 'script.js', 'papers.js', 'blueprint.js', 'types.js', 'print.js'];
+const BROWSER_FILES = ['app.html', 'styles.css', 'script.js', 'papers.js', 'picker.js', 'blueprint.js', 'types.js', 'print.js'];
 app.get(BROWSER_FILES.map(f => `/${f}`), (req, res) => {
     res.sendFile(path.join(__dirname, '..', path.basename(req.path)));
 });

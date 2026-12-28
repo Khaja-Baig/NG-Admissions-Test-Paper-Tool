@@ -11,139 +11,76 @@
 
 <body>
     <header class="topbar">
-        <h1>Test Paper Tool</h1>
-        <nav class="tab-nav" aria-label="Main">
-            <button class="tab-btn active" data-tab="papers" onclick="switchTab('papers')">Papers</button>
-            <button class="tab-btn" data-tab="generate" onclick="switchTab('generate')">Questions</button>
-            <button class="tab-btn" data-tab="admin" onclick="switchTab('admin')">Admin</button>
+        <a class="brand" href="#">Test Paper Tool</a>
+        <nav aria-label="Main">
+            <a href="#" data-nav="home">Papers</a>
+            <a href="#setup" data-nav="setup">Setup</a>
         </nav>
     </header>
 
     <main>
-        <!-- ============ PAPERS ============ -->
-        <div class="tab-content active" id="tab-papers">
-            <div class="split">
-                <aside>
-                    <section class="card">
-                        <h2>New paper</h2>
-                        <div class="field">
-                            <label for="paperSchool">School</label>
-                            <select id="paperSchool"></select>
-                        </div>
-                        <div class="row">
-                            <div class="field grow">
-                                <label for="paperName">Name (optional)</label>
-                                <input type="text" id="paperName" maxlength="60" placeholder="e.g. Pune, January">
-                            </div>
-                            <div class="field narrow">
-                                <label for="paperSets">Sets</label>
-                                <input type="number" id="paperSets" min="1" max="10" value="4">
-                            </div>
-                        </div>
-                        <p class="hint">Every set has the same questions with different names and numbers.</p>
-                        <button class="primary wide" onclick="createPaper(false)">Make Paper</button>
-                        <button class="link" onclick="createPaper(true)">Start Empty and pick questions yourself</button>
-                    </section>
-                    <section class="card">
-                        <h2>Saved papers</h2>
-                        <div class="paper-list" id="paperList"></div>
-                        <p class="hint">Saved in this browser, on this device only.</p>
-                    </section>
-                </aside>
+        <p id="pageMessage" class="message" role="alert" hidden></p>
 
-                <section class="card" id="activePaperPanel">
-                    <p id="paperMessage" class="message" role="alert" hidden></p>
-                    <div class="empty" id="noPaperPlaceholder">
-                        <h2>Make your first paper</h2>
-                        <p>Choose a school and how many sets you need, then press "Make Paper". You can change any question after that.</p>
-                    </div>
-                    <div id="activePaperContents" hidden>
-                        <div class="paper-head">
-                            <div>
-                                <h2 id="activePaperTitleDisplay"></h2>
-                                <p class="hint" id="activePaperStats"></p>
-                            </div>
-                            <div class="actions" id="paperDownloadBar">
-                                <button id="printAllBtn" class="primary" onclick="printPaper(true)">Print All Sets</button>
-                                <button id="printSetBtn" onclick="printPaper(false)">Print Set A</button>
-                                <button onclick="printAnswerKey()">Print Answer Key</button>
-                            </div>
-                        </div>
-                        <div class="toolbar">
-                            <div class="paper-sets" id="paperSetTabs"></div>
-                            <div class="actions">
-                                <label class="inline">Language
-                                    <select id="paperLang" onchange="changeLanguage(this)">
-                                        <option value="en">English</option>
-                                        <option value="hi">हिन्दी</option>
-                                        <option value="mr">मराठी</option>
-                                    </select></label>
-                                <label class="inline"><input type="checkbox" id="paperShowAnswers" onchange="renderActivePaper()"> Show answers</label>
-                            </div>
-                        </div>
-                        <div class="plan-chips" id="paperProgressGrid"></div>
-                        <div id="paperQuestionsContainer"></div>
-                    </div>
-                </section>
+        <!-- ============ HOME ============ -->
+        <div class="screen" id="screen-home">
+            <div class="page-head">
+                <div>
+                    <h1>Make a paper</h1>
+                    <p class="hint">Every set has the same questions with different names and numbers.</p>
+                </div>
+                <div class="stepper">
+                    <span id="setsLabel">Sets in each paper</span>
+                    <button class="icon" aria-label="Fewer sets" onclick="changeSets(-1)">−</button>
+                    <output id="setCount" aria-labelledby="setsLabel">4</output>
+                    <button class="icon" aria-label="More sets" onclick="changeSets(1)">+</button>
+                </div>
             </div>
+            <div class="school-cards" id="schoolCards">
+                <p class="progress" role="status">Starting… The first visit of the day can take a minute.</p>
+            </div>
+            <button class="link" onclick="makeBlankPaper()">Or start with an empty paper and choose each question</button>
+
+            <section id="savedPapers" hidden>
+                <h2>Saved papers</h2>
+                <p class="hint">Kept in this browser, on this device only.</p>
+                <div class="paper-list" id="paperList"></div>
+            </section>
         </div>
 
-        <!-- ============ QUESTIONS ============ -->
-        <div class="tab-content" id="tab-generate">
-            <div class="split">
-                <aside>
-                    <section class="card">
-                        <h2>Make questions of one type</h2>
-                        <div class="field">
-                            <label for="school">School</label>
-                            <select id="school" onchange="updateConceptDropdown()"></select>
-                        </div>
-                        <div class="field">
-                            <label for="concept">Concept</label>
-                            <select id="concept" onchange="updateDifficultyDropdown()"></select>
-                        </div>
-                        <div class="field">
-                            <label for="difficulty">Question type</label>
-                            <select id="difficulty"></select>
-                        </div>
-                        <div class="field">
-                            <label for="count">Number of questions</label>
-                            <input type="number" id="count" min="1" max="50" value="12">
-                        </div>
-                        <button class="primary wide" onclick="generateQuestions()">Make Questions</button>
-                    </section>
-                </aside>
-                <section class="card">
-                    <div class="paper-head">
-                        <h2 id="questionCount">Questions</h2>
-                        <div class="actions">
-                            <label class="inline"><input type="checkbox" id="showAnswers" checked onchange="renderQuestions()"> Show answers</label>
-                            <button onclick="printGenerated()" id="downloadBtn" disabled>Print</button>
-                        </div>
+        <!-- ============ ONE PAPER ============ -->
+        <div class="screen" id="screen-paper" hidden>
+            <a class="back" href="#">← All papers</a>
+            <section class="card">
+                <div class="paper-head">
+                    <div class="grow">
+                        <input class="title-input" id="paperName" maxlength="60" aria-label="Name of the paper" onchange="renamePaper(this)">
+                        <p class="hint" id="paperStats"></p>
                     </div>
-                    <div class="toolbar" id="addToPaperBar" hidden>
-                        <label class="inline"><input type="checkbox" id="selectAllCheckbox" onchange="toggleSelectAll(this)"> Select all</label>
-                        <div class="actions">
-                            <span class="hint">Open paper: <strong id="activePaperLabel">None</strong></span>
-                            <button class="primary add-to-paper-btn" onclick="addSelectedToPaper()">Add <span id="selectedCount">0</span> to paper</button>
-                        </div>
+                    <button class="primary big" id="printBtn" onclick="openPrint()">Print</button>
+                </div>
+                <div class="toolbar">
+                    <div class="paper-sets" id="paperSets"></div>
+                    <div class="actions">
+                        <select id="paperLang" aria-label="Language on screen" onchange="changeLanguage(this)">
+                            <option value="en">English</option>
+                            <option value="hi">हिन्दी</option>
+                            <option value="mr">मराठी</option>
+                        </select>
+                        <label class="inline"><input type="checkbox" id="showAnswers" onchange="renderPaper()"> Answers</label>
                     </div>
-                    <div id="output">
-                        <div class="empty">
-                            <h2>Practice sheets and extra questions</h2>
-                            <p>Choose a concept and a question type, then press "Make Questions". Print them, or add the ones you like to a paper.</p>
-                        </div>
-                    </div>
-                </section>
-            </div>
+                </div>
+                <p class="message" id="planNote" hidden></p>
+                <div id="paperQuestions"></div>
+                <button class="add-question" onclick="openPicker()">+ Add questions</button>
+            </section>
         </div>
 
-        <!-- ============ ADMIN ============ -->
-        <div class="tab-content" id="tab-admin">
+        <!-- ============ SETUP ============ -->
+        <div class="screen" id="screen-setup" hidden>
 
-            <form id="adminLoginSection" class="card login" onsubmit="event.preventDefault(); adminLogin()">
-                <h2>Admin login</h2>
-                <p class="hint">Change blueprints, add question types and edit what is printed.</p>
+            <form id="loginForm" class="card login" onsubmit="event.preventDefault(); adminLogin()">
+                <h1>Log in to Setup</h1>
+                <p class="hint">Setup is for changing blueprints and question types. You do not need it to make papers.</p>
                 <div class="field">
                     <label for="adminEmail">Email</label>
                     <input type="email" id="adminEmail" autocomplete="username">
@@ -154,15 +91,15 @@
                 </div>
                 <p id="loginError" class="message" role="alert" hidden></p>
                 <button id="loginBtn" class="primary wide" type="submit">Log in</button>
+                <button class="link" type="button" onclick="resetPassword()">Forgot the password?</button>
             </form>
 
             <div id="adminDashboard" hidden>
                 <div class="admin-bar">
-                    <div class="subtabs" role="tablist">
-                        <button class="subtab active" data-section="schools" onclick="showAdminSection('schools')">Schools</button>
-                        <button class="subtab" data-section="types" onclick="showAdminSection('types')">Question types</button>
-                        <button class="subtab" data-section="words" onclick="showAdminSection('words')">Titles and explanations</button>
-                    </div>
+                    <nav class="subtabs" aria-label="Setup">
+                        <a class="subtab" href="#setup" data-section="schools">Schools and blueprints</a>
+                        <a class="subtab" href="#setup/questions" data-section="questions">Question types</a>
+                    </nav>
                     <div class="actions">
                         <span class="hint" id="adminUserInfo"></span>
                         <button class="small" onclick="adminLogout()">Log out</button>
@@ -170,60 +107,60 @@
                 </div>
 
                 <!-- Schools -->
-                <div class="admin-part" id="admin-schools">
-                    <section class="card" id="adminSchoolList">
-                        <div class="paper-head">
-                            <div>
-                                <h2>Schools</h2>
-                                <p class="hint">Each school has a blueprint: which concepts its paper has, and how many questions of each.</p>
-                            </div>
-                            <button class="primary" onclick="adminShowAddSchool()">Add school</button>
+                <section class="card admin-part" id="setup-schools">
+                    <div class="paper-head">
+                        <div>
+                            <h2>Schools and blueprints</h2>
+                            <p class="hint">A blueprint says which questions a school's paper has.</p>
                         </div>
-                        <div class="admin-schools-grid" id="adminSchoolsGrid"></div>
-                        <p class="hint status"><span id="adminSourceText">Loading…</span>
-                            <button class="link" onclick="adminRefreshCache()">Reload</button></p>
-                    </section>
+                        <a class="button primary" href="#setup/school">Add school</a>
+                    </div>
+                    <div id="schoolList"></div>
+                </section>
 
-                    <section class="card" id="adminSchoolEditor" hidden>
-                        <div class="paper-head">
-                            <h2 id="adminEditorTitle">Add school</h2>
-                            <button class="small" onclick="adminCloseEditor()">Back to schools</button>
+                <!-- One school -->
+                <section class="card admin-part" id="setup-school" hidden>
+                    <div class="paper-head">
+                        <h2 id="editorTitle">Add school</h2>
+                        <a class="back" href="#setup">← All schools</a>
+                    </div>
+                    <div class="row">
+                        <div class="field grow">
+                            <label for="schoolName">Name, as printed on the paper</label>
+                            <input type="text" id="schoolName" maxlength="80" placeholder="e.g. School of Education" oninput="blueprintChanged = true">
                         </div>
-                        <div class="form-grid">
-                            <div class="field">
-                                <label for="adminSchoolId">Short code</label>
-                                <input type="text" id="adminSchoolId" placeholder="e.g. SOE" maxlength="20">
-                                <p class="hint">Capital letters and numbers. Printed on every page.</p>
-                            </div>
-                            <div class="field">
-                                <label for="adminSchoolLabel">Name in lists</label>
-                                <input type="text" id="adminSchoolLabel" placeholder="e.g. School of Education (SOE)">
-                            </div>
-                            <div class="field">
-                                <label for="adminSchoolFullName">Name on the paper</label>
-                                <input type="text" id="adminSchoolFullName" placeholder="e.g. School Of Education">
-                            </div>
+                        <div class="field narrow">
+                            <label for="schoolCode">Short code</label>
+                            <input type="text" id="schoolCode" placeholder="e.g. SOE" maxlength="20" oninput="blueprintChanged = true">
                         </div>
-                        <h3>Paper blueprint: <span id="blueprintTotal"></span></h3>
-                        <p class="hint">Concepts are printed in this order. "Any question type" picks a different type each time where it can.</p>
-                        <div id="adminConceptsList"></div>
-                        <button id="addConceptBtn" onclick="adminAddConcept()">+ Add concept</button>
-                        <div class="actions end sticky">
-                            <button onclick="adminCloseEditor()">Cancel</button>
-                            <button class="primary" onclick="adminSaveSchool()">Save school</button>
+                        <div class="field grow" id="copyFromField">
+                            <label for="copyFrom">Start with the blueprint of</label>
+                            <select id="copyFrom" onchange="copyBlueprint(this.value)"></select>
                         </div>
-                    </section>
-                </div>
+                    </div>
+                    <h3>Blueprint: <span id="blueprintTotal"></span></h3>
+                    <p class="hint">"Any question type" picks a different type each time where it can.</p>
+                    <div id="blueprintConcepts"></div>
+                    <button id="addConceptBtn" onclick="addConcept()">+ Add concept</button>
+                    <div class="actions end sticky">
+                        <a class="button" href="#setup">Cancel</a>
+                        <button class="primary" onclick="saveSchool()">Save</button>
+                    </div>
+                </section>
 
                 <!-- Question types -->
-                <div class="admin-part" id="admin-types" hidden>
+                <div class="admin-part" id="setup-questions" hidden>
                     <section class="card">
-                        <h2>Create a question type with AI</h2>
-                        <p class="hint">Describe a question, or paste one from an old paper. You get a type that can make many different
-                            questions in English, Hindi and Marathi. Nothing is used in papers until you approve it.</p>
+                        <h2>New question type with AI</h2>
+                        <p class="hint">Describe a question, or paste one from an old paper. Nothing is used in papers until you approve it.</p>
                         <p id="aiMissing" class="message" hidden>To use this, the server needs a Claude API key: set ANTHROPIC_API_KEY and
                             CLAUDE_MODEL where the tool is hosted. Everything else works without it.</p>
                         <div id="aiForm">
+                            <div class="field">
+                                <label for="aiRequest">Question or description</label>
+                                <textarea id="aiRequest" rows="3" maxlength="4000"
+                                    placeholder="e.g. A car travels 240 km in 4 hours. How far does it go in 7 hours at the same speed?"></textarea>
+                            </div>
                             <div class="row">
                                 <div class="field grow">
                                     <label for="aiConcept">Concept</label>
@@ -234,11 +171,6 @@
                                     <input type="text" id="aiNewConcept" maxlength="60" placeholder="e.g. Ratio and proportion">
                                 </div>
                             </div>
-                            <div class="field">
-                                <label for="aiRequest">Question or description</label>
-                                <textarea id="aiRequest" rows="5" maxlength="4000"
-                                    placeholder="e.g. A car travels 240 km in 4 hours. How far does it go in 7 hours at the same speed?"></textarea>
-                            </div>
                             <button class="primary" id="aiStart" onclick="aiCreate()">Create question type</button>
                         </div>
                         <div id="aiProgress" class="progress" role="status" hidden></div>
@@ -246,58 +178,77 @@
                     </section>
                     <section class="card">
                         <h2>All question types</h2>
+                        <p class="hint">Open a concept to see examples, or to change the title and explanation printed on the paper.</p>
                         <div id="typeList"></div>
-                    </section>
-                </div>
-
-                <!-- Titles and explanations -->
-                <div class="admin-part" id="admin-words" hidden>
-                    <section class="card">
-                        <h2>Printed on the paper</h2>
-                        <p class="hint">These boxes change the English papers. Hindi and Marathi papers use their own translations.</p>
-                        <h3>Concept titles</h3>
-                        <div id="adminConceptTitles"></div>
-                        <h3>School names</h3>
-                        <div id="adminSchoolFullNames"></div>
-                        <h3>Explanations before the questions</h3>
-                        <p class="hint">A concept without an explanation is printed without a title.</p>
-                        <div id="adminConceptExplanations"></div>
-                        <div class="actions end">
-                            <button class="primary" onclick="adminSaveDisplayConfig()">Save</button>
-                        </div>
-                    </section>
-                    <section class="card">
-                        <h2>Concept names in this tool</h2>
-                        <p class="hint">Shown in lists on the screen, not on the paper.</p>
-                        <div id="adminConceptLabelsFields"></div>
-                        <div class="actions end">
-                            <button class="primary" onclick="adminSaveConceptLabels()">Save</button>
-                        </div>
                     </section>
                 </div>
             </div>
         </div>
     </main>
 
+    <!-- Add or swap a question -->
+    <dialog class="picker" id="picker" aria-labelledby="pickerTitle">
+        <h2 id="pickerTitle"></h2>
+        <div class="field">
+            <label for="pickConcept">Concept</label>
+            <select id="pickConcept" onchange="pickConceptChanged()"></select>
+        </div>
+        <div class="field">
+            <label for="pickType">Question type</label>
+            <select id="pickType" onchange="loadExample()"></select>
+        </div>
+        <div class="type-example" id="pickExample" aria-live="polite"></div>
+        <button class="link" onclick="nextExample()">Show another</button>
+        <div class="field narrow" id="pickCountField">
+            <label for="pickCount">How many</label>
+            <input type="number" id="pickCount" min="1" max="30" value="1">
+        </div>
+        <p class="message" id="pickError" role="alert" hidden></p>
+        <div class="actions end">
+            <button onclick="document.getElementById('picker').close()">Cancel</button>
+            <button class="primary" id="pickBtn" onclick="usePicked()"></button>
+        </div>
+    </dialog>
+
     <!-- Print view: pages exactly as they will print -->
     <dialog class="print-view" id="printView" aria-labelledby="printTitle">
         <div class="print-bar">
+            <button onclick="document.getElementById('printView').close()">Close</button>
             <strong id="printTitle"></strong>
-            <label class="inline">Institution
-                <input type="text" id="pdfInstitution" maxlength="80" onchange="savePdfSettings()"></label>
-            <label class="inline">Exam
-                <input type="text" id="pdfExamTitle" maxlength="80" onchange="savePdfSettings()"></label>
-            <label class="inline" id="twoSidedField" title="Adds a blank page where needed, so every set starts on a new sheet">
-                <input type="checkbox" id="printTwoSided" checked onchange="refreshPrintView()"> Print on both sides</label>
-            <div class="actions">
-                <button onclick="document.getElementById('printView').close()">Close</button>
-                <button class="primary" onclick="printPages()">Print or Save as PDF</button>
-            </div>
+            <button class="primary" id="printNow" onclick="printPages()">Print or save as PDF</button>
         </div>
-        <iframe id="printFrame" title="Pages"></iframe>
+        <div class="print-body">
+            <details class="print-options" id="printOptions">
+                <summary>Sets, languages, answer key</summary>
+                <fieldset>
+                    <legend>Print</legend>
+                    <label class="inline"><input type="radio" name="printWhat" value="papers" checked onchange="refreshPrintView()"> Question papers</label>
+                    <label class="inline"><input type="radio" name="printWhat" value="key" onchange="refreshPrintView()"> Answer key</label>
+                </fieldset>
+                <fieldset>
+                    <legend>Sets</legend>
+                    <div class="ticks" id="printSets"></div>
+                </fieldset>
+                <fieldset id="printLangField">
+                    <legend>Languages</legend>
+                    <div class="ticks" id="printLangs"></div>
+                </fieldset>
+                <fieldset>
+                    <legend>Heading</legend>
+                    <input type="text" id="pdfInstitution" maxlength="80" aria-label="Institution" onchange="savePdfSettings()">
+                    <input type="text" id="pdfExamTitle" maxlength="80" aria-label="Name of the exam" onchange="savePdfSettings()">
+                </fieldset>
+                <fieldset id="twoSidedField">
+                    <legend>Paper</legend>
+                    <label class="inline"><input type="checkbox" id="printTwoSided" checked onchange="refreshPrintView()"> Print on both sides</label>
+                    <p class="hint">Every set starts on a new sheet.</p>
+                </fieldset>
+            </details>
+            <iframe id="printFrame" title="Pages"></iframe>
+        </div>
     </dialog>
 
-    <div class="admin-toast" id="adminToast" role="status"></div>
+    <div class="toast" id="toast" role="status"></div>
 
     <!-- Firebase SDK (v9 Compat) -->
     <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
@@ -305,6 +256,7 @@
 
     <script src="script.js"></script>
     <script src="papers.js"></script>
+    <script src="picker.js"></script>
     <script src="blueprint.js"></script>
     <script src="types.js"></script>
     <script src="print.js"></script>

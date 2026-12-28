@@ -11,6 +11,7 @@ const MAX_SETS = 10;
 let papers = [];          // newest first
 let activePaperId = null;
 let activeSetIndex = 0;
+let setsWanted = 4;
 let papersBusy = false;
 let paperLang = 'en';
 const translated = new WeakMap(); // question -> { hi: { question, displayOptions } }
@@ -43,12 +44,10 @@ async function loadPapers() {
     try {
         papers = await withPaperStore('readonly', store => store.getAll());
         papers.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-        activePaperId = papers.length ? papers[0].id : null;
     } catch (e) {
         console.error('Could not read saved papers:', e);
-        showPaperMessage('This browser is not letting the tool save papers. Print your papers before you close the page.');
+        showPageMessage('This browser is not letting the tool save papers. Print your papers before you close the page.');
     }
-    renderPapers();
 }
 
 async function savePaper(paper) {
@@ -56,7 +55,7 @@ async function savePaper(paper) {
         await withPaperStore('readwrite', store => store.put(paper));
     } catch (e) {
         console.error('Could not save the paper:', e);
-        showPaperMessage('This paper could not be saved in the browser. Print it before you close the page.');
+        showPageMessage('This paper could not be saved in the browser. Print it before you close the page.');
     }
 }
 
@@ -64,46 +63,23 @@ async function savePaper(paper) {
 
 const activePaper = () => papers.find(p => p.id === activePaperId) || null;
 const setLetter = i => String.fromCharCode(65 + i);
-const conceptTitle = key => conceptDisplayTitles[key] || key;
 const forServer = q => ({ concept: q.concept, source: q.source });
 
-function showPaperMessage(text) {
-    const el = document.getElementById('paperMessage');
-    el.textContent = text;
-    el.hidden = !text;
-}
-
-/** Runs one server action at a time and shows what went wrong, if anything did. */
+/** Runs one server action at a time and says what went wrong, if anything did. */
 async function whileBusy(action) {
     if (papersBusy) return;
     papersBusy = true;
-    showPaperMessage('');
-    document.getElementById('tab-papers').classList.add('busy');
+    hideUndo();
+    document.body.classList.add('busy');
     try {
         await action();
     } catch (e) {
-        showPaperMessage(e.message);
+        toast(e.message, 'error');
     } finally {
         papersBusy = false;
-        document.getElementById('tab-papers').classList.remove('busy');
-        renderPapers();
+        document.body.classList.remove('busy');
+        renderPaper();
     }
-}
-
-async function postJson(path, body) {
-    let res;
-    try {
-        res = await fetch(`${API}${path}`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(body)
-        });
-    } catch {
-        throw new Error('Cannot reach the server. Check that it is running and try again.');
-    }
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || 'Something went wrong. Try again.');
-    return data;
 }
 
 const varyQuestions = async (questions, others) =>
@@ -124,8 +100,7 @@ const inLanguage = (q, lang) => (lang === 'en' ? q : { ...q, ...translated.get(q
 function changeLanguage(select) {
     whileBusy(async () => {
         try {
-            const paper = activePaper();
-            if (paper) await translateQuestions(paper.sets.flatMap(s => s.questions), select.value);
+            await translateQuestions(activePaper().sets.flatMap(s => s.questions), select.value);
             paperLang = select.value;
         } finally {
             select.value = paperLang; // unchanged when the translation failed
@@ -135,67 +110,103 @@ function changeLanguage(select) {
 
 /** How many questions the blueprint asks for in each concept, in paper order. */
 function planFor(school) {
-    return Object.entries(cachedSchoolConfigs[school] || {}).map(([concept, c]) => ({
+    return Object.entries(schoolConfigs[school] || {}).map(([concept, c]) => ({
         concept, count: c.slots.reduce((sum, s) => sum + (s.count || 1), 0)
     }));
 }
 
-// ---- Create, delete, select ----
+// ---- Home ----
 
-function createPaper(empty) {
-    const school = document.getElementById('paperSchool').value;
-    const nameInput = document.getElementById('paperName');
-    const setCount = parseInt(document.getElementById('paperSets').value, 10);
+function renderHome() {
+    document.getElementById('schoolCards').innerHTML = schools.map(({ id, label }) => {
+        const plan = planFor(id);
+        const total = plan.reduce((n, p) => n + p.count, 0);
+        return `
+            <section class="school-card">
+                <h2>${escapeHtml(label)}</h2>
+                <p class="hint">${plural(total, 'question')}</p>
+                <ul>${plan.map(p => `<li><span>${escapeHtml(conceptTitle(p.concept))}</span> <b>${p.count}</b></li>`).join('')}</ul>
+                <div class="actions">
+                    ${total ? `<button class="primary" onclick="makePaper('${id}')" aria-label="Make a paper for ${escapeHtml(label)}">Make paper</button>` : ''}
+                    <a href="#setup/school/${id}" aria-label="Edit the blueprint of ${escapeHtml(label)}">Edit blueprint</a>
+                </div>
+            </section>`;
+    }).join('') || '<div class="empty"><h2>No schools yet</h2><p>Add a school and its blueprint in <a href="#setup">Setup</a>.</p></div>';
 
+    document.getElementById('savedPapers').hidden = !papers.length;
+    document.getElementById('paperList').innerHTML = papers.map(p => `
+        <div class="paper-row">
+            <a href="#paper/${p.id}">
+                <b>${escapeHtml(p.name)}</b>
+                <span class="hint">${p.school ? `${escapeHtml(p.school)} · ` : ''}${plural(p.sets.length, 'set')} · ${plural(p.sets[0].questions.length, 'question')} · ${niceDate(p.createdAt)}</span>
+            </a>
+            <button class="small" onclick="deletePaper('${p.id}')" aria-label="Delete ${escapeHtml(p.name)}">Delete</button>
+        </div>`).join('');
+}
+
+const niceDate = date => new Date(date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+
+function changeSets(by) {
+    setsWanted = Math.min(MAX_SETS, Math.max(1, setsWanted + by));
+    document.getElementById('setCount').textContent = setsWanted;
+}
+
+// ---- Make, open, rename, delete ----
+
+function makePaper(school) {
     whileBusy(async () => {
-        if (!empty && !(setCount >= 1 && setCount <= MAX_SETS)) {
-            throw new Error(`Choose from 1 to ${MAX_SETS} sets.`);
-        }
-        const made = empty
-            ? [{ name: 'A', questions: [] }]
-            : (await postJson('/api/papers/generate', { school, sets: setCount })).sets;
-
-        let number = papers.filter(p => p.school === school).length + 1;
-        while (papers.some(p => p.name === `${school} paper ${number}`)) number++;
-        const paper = {
-            id: crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`,
-            name: nameInput.value.trim() || `${school} paper ${number}`,
-            school,
-            createdAt: new Date().toISOString(),
-            plan: planFor(school),  // the blueprint as it was, so later changes do not affect this paper
-            sets: made
-        };
-        papers.unshift(paper);
-        nameInput.value = '';
-        selectPaper(paper.id);
-        await savePaper(paper);
-        // On a phone the paper is below the form
-        if (innerWidth <= 900) document.getElementById('activePaperPanel').scrollIntoView();
+        const { sets } = await postJson('/api/papers/generate', { school, sets: setsWanted });
+        await keepNewPaper(school, planFor(school), sets);
     });
+}
+
+const makeBlankPaper = () => whileBusy(() => keepNewPaper('', [], [{ name: 'A', questions: [] }]));
+
+/** @param {object[]} plan  the blueprint as it is now, so later changes do not affect this paper */
+async function keepNewPaper(school, plan, sets) {
+    const createdAt = new Date().toISOString();
+    const base = `${school || 'Paper'} ${niceDate(createdAt)}`;
+    let name = base;
+    for (let n = 2; papers.some(p => p.name === name); n++) name = `${base} (${n})`;
+    const paper = { id: crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`, name, school, createdAt, plan, sets };
+    papers.unshift(paper);
+    await savePaper(paper);
+    goTo(`#paper/${paper.id}`);
+}
+
+function openPaper(id) {
+    activePaperId = id;
+    activeSetIndex = 0;
+    renderPaper();
+}
+
+function renamePaper(input) {
+    const paper = activePaper();
+    paper.name = input.value.trim() || paper.name;
+    input.value = paper.name;
+    savePaper(paper);
 }
 
 function deletePaper(id) {
     const paper = papers.find(p => p.id === id);
-    if (!paper || !confirm(`Delete "${paper.name}" and all its sets? This cannot be undone.`)) return;
     papers = papers.filter(p => p.id !== id);
-    if (activePaperId === id) selectPaper(papers.length ? papers[0].id : null);
-    renderPapers();
+    renderHome();
     withPaperStore('readwrite', store => store.delete(id))
-        .catch(() => showPaperMessage('The paper could not be deleted from this browser.'));
-}
-
-function selectPaper(id) {
-    activePaperId = id;
-    activeSetIndex = 0;
-    renderPapers();
-}
-
-function selectSet(index) {
-    activeSetIndex = index;
-    renderPapers();
+        .catch(() => toast('The paper could not be deleted from this browser.', 'error'));
+    toast(`"${paper.name}" deleted`, 'success', async () => {
+        papers.push(paper);
+        papers.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+        await savePaper(paper);
+        renderHome();
+    });
 }
 
 // ---- Change a paper ----
+
+function selectSet(index) {
+    activeSetIndex = index;
+    renderPaper();
+}
 
 function addSet() {
     const paper = activePaper();
@@ -209,7 +220,7 @@ function addSet() {
 }
 
 /** New names and numbers for one question in the set on screen. */
-function changeQuestion(index) {
+function newNumbers(index) {
     const paper = activePaper();
     const set = paper.sets[activeSetIndex];
     whileBusy(async () => {
@@ -219,46 +230,46 @@ function changeQuestion(index) {
     });
 }
 
-/** Removes a question from every set, so the sets stay alike. */
-function removeQuestion(index) {
+/** Saves a change to the questions of every set, and offers to take it back. */
+async function changeAllSets(message, change) {
     const paper = activePaper();
-    if (papersBusy) return;
-    if (paper.sets.length > 1 && !confirm(`Remove Q${index + 1} from all ${paper.sets.length} sets?`)) return;
-    paper.sets.forEach(s => s.questions.splice(index, 1));
-    renderPapers();
-    savePaper(paper);
+    const before = paper.sets.map(s => [...s.questions]);
+    paper.sets.forEach(change);
+    renderPaper();
+    await savePaper(paper);
+    toast(message, 'success', () => {
+        paper.sets.forEach((s, i) => { s.questions = before[i]; });
+        renderPaper();
+        savePaper(paper);
+    });
 }
 
-/** Adds hand-picked questions: as they are to Set A, as variations to the other sets. */
-function addSelectedToPaper() {
-    const paper = activePaper();
-    const picked = [...document.querySelectorAll('#output .question-checkbox:checked')]
-        .map(cb => window.generatedQuestionsRaw[parseInt(cb.dataset.index, 10)]);
-    if (!paper || !picked.length) {
-        adminToast(paper ? 'Select at least one question.' : 'Make or open a paper first.', 'error');
-        return;
-    }
-    const school = document.getElementById('school').value;
-    if (school !== paper.school) {
-        adminToast(`These are ${school} questions, but "${paper.name}" is a ${paper.school} paper.`, 'error');
-        return;
-    }
+const everySet = () => (activePaper().sets.length > 1 ? ' in every set' : '');
 
-    whileBusy(async () => {
-        // Work out every set first, so a failure cannot leave the sets different
-        const additions = [picked];
-        for (const set of paper.sets.slice(1)) {
-            additions.push(await varyQuestions(picked, [...set.questions, ...additions.flat()]));
-        }
-        const order = paper.plan.map(p => p.concept);
-        paper.sets.forEach((set, i) => additions[i].forEach(q => insertByConcept(set.questions, q, order)));
-        document.querySelectorAll('#output .question-checkbox, #selectAllCheckbox').forEach(cb => { cb.checked = false; });
-        updateSelectedCount();
-        await savePaper(paper);
-    }).then(() => {
-        const problem = document.getElementById('paperMessage');
-        adminToast(problem.hidden ? `${picked.length} added to "${paper.name}".` : problem.textContent, problem.hidden ? 'success' : 'error');
-    });
+/** Sets stay alike, so a question leaves all of them. */
+const removeQuestion = index =>
+    papersBusy || changeAllSets(`Q${index + 1} removed${everySet()}`, set => set.questions.splice(index, 1));
+
+/**
+ * Puts questions in the paper: as they are in Set A, as variations in the other sets.
+ * @param {number|null} replace  the question to swap out, or null to add
+ */
+async function putInPaper(picked, replace) {
+    const paper = activePaper();
+    // Work out every set first, so a failure cannot leave the sets different
+    const additions = [picked];
+    for (const set of paper.sets.slice(1)) {
+        additions.push(await varyQuestions(picked, [...set.questions, ...additions.flat()]));
+    }
+    const order = paper.plan.map(p => p.concept);
+    const sameConcept = replace !== null && paper.sets[0].questions[replace].concept === picked[0].concept;
+    await changeAllSets(
+        replace === null ? `${plural(picked.length, 'question')} added${everySet()}` : `Q${replace + 1} swapped${everySet()}`,
+        (set, i) => {
+            if (sameConcept) return set.questions.splice(replace, 1, ...additions[i]);
+            if (replace !== null) set.questions.splice(replace, 1);
+            return additions[i].forEach(q => insertByConcept(set.questions, q, order));
+        });
 }
 
 /** Keeps the questions of a concept together, in the order of the blueprint. */
@@ -270,93 +281,64 @@ function insertByConcept(questions, question, order) {
     questions.splice(at, 0, question);
 }
 
-// ---- Show ----
+// ---- Show the paper ----
 
-function renderPapers() {
+function renderPaper() {
     const paper = activePaper();
-    const untranslated = paper && paperLang !== 'en'
-        && paper.sets.some(s => s.questions.some(q => !(translated.get(q) || {})[paperLang]));
-    if (untranslated && !papersBusy) {
+    if (!paper) return;
+    const hasText = q => paperLang === 'en' || (translated.get(q) || {})[paperLang];
+    if (!paper.sets.every(s => s.questions.every(hasText))) {
         // A new or changed question: get its text first, then show the paper
-        whileBusy(async () => {
-            try {
-                await translateQuestions(paper.sets.flatMap(s => s.questions), paperLang);
-            } catch (e) {
-                paperLang = 'en';
-                throw e;
-            }
-        });
+        if (!papersBusy) {
+            whileBusy(async () => {
+                try {
+                    await translateQuestions(paper.sets.flatMap(s => s.questions), paperLang);
+                } catch (e) {
+                    paperLang = 'en';
+                    throw e;
+                }
+            });
+        }
         return;
     }
-    renderPaperList();
-    if (!untranslated) renderActivePaper();
-    updateActivePaperLabel();
-}
-
-function renderPaperList() {
-    document.getElementById('paperList').innerHTML = papers.map(p => `
-        <div class="paper-chip ${p.id === activePaperId ? 'active' : ''}">
-            <button class="paper-open" onclick="selectPaper('${p.id}')">
-                ${escapeHtml(p.name)}
-                <small>${p.school} · ${new Date(p.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })} · ${p.sets.length} ${p.sets.length === 1 ? 'set' : 'sets'}</small>
-            </button>
-            <button class="delete-paper" aria-label="Delete ${escapeHtml(p.name)}" onclick="deletePaper('${p.id}')">×</button>
-        </div>`).join('') || '<p class="hint">No papers yet.</p>';
-}
-
-function renderActivePaper() {
-    const paper = activePaper();
-    document.getElementById('noPaperPlaceholder').hidden = Boolean(paper);
-    document.getElementById('activePaperContents').hidden = !paper;
-    if (!paper) return;
 
     const set = paper.sets[activeSetIndex];
     document.getElementById('paperLang').value = paperLang;
-    document.getElementById('activePaperTitleDisplay').textContent = paper.name;
-    document.getElementById('activePaperStats').textContent =
-        `${cachedSchoolLabels[paper.school] || paper.school} · ${set.questions.length} questions in each set`;
+    document.getElementById('paperName').value = paper.name;
+    document.getElementById('paperStats').textContent =
+        `${paper.school ? `${schoolLabel(paper.school)} · ` : ''}${plural(set.questions.length, 'question')}`;
+    document.getElementById('printBtn').disabled = !set.questions.length;
 
-    // Sets
-    document.getElementById('paperSetTabs').innerHTML = paper.sets.map((s, i) =>
-        `<button class="set-btn ${i === activeSetIndex ? 'active' : ''}" onclick="selectSet(${i})">Set ${s.name}</button>`).join('')
+    document.getElementById('paperSets').innerHTML = paper.sets.map((s, i) =>
+        `<button class="set-btn ${i === activeSetIndex ? 'active' : ''}" aria-pressed="${i === activeSetIndex}" onclick="selectSet(${i})">Set ${s.name}</button>`).join('')
         + (paper.sets.length < MAX_SETS && set.questions.length
-            ? '<button class="set-btn add" onclick="addSet()">+ Add a set</button>' : '');
+            ? '<button class="set-btn add" onclick="addSet()">+ Set</button>' : '');
 
-    // Compared with the blueprint
+    // Only worth a line when the paper is not what the blueprint asks for
     const have = concept => set.questions.filter(q => q.concept === concept).length;
     const planned = paper.plan.map(p => p.concept);
     const extra = [...new Set(set.questions.map(q => q.concept))].filter(c => !planned.includes(c));
-    document.getElementById('paperProgressGrid').innerHTML =
-        [...paper.plan, ...extra.map(concept => ({ concept, count: 0 }))].map(({ concept, count }) => `
-            <span class="plan-chip ${have(concept) === count ? 'ok' : 'off'}">${escapeHtml(conceptTitle(concept))}
-                ${have(concept) === count ? count : `${have(concept)} of ${count}`}</span>`).join('');
+    const different = paper.plan.length ? [...paper.plan, ...extra.map(concept => ({ concept, count: 0 }))]
+        .filter(({ concept, count }) => have(concept) !== count) : [];
+    const note = document.getElementById('planNote');
+    note.hidden = !different.length;
+    note.textContent = `Different from the blueprint: ${different.map(({ concept, count }) =>
+        `${conceptTitle(concept)} ${have(concept)} instead of ${count}`).join(', ')}.`;
 
-    // Questions
-    const showAnswer = document.getElementById('paperShowAnswers').checked;
+    const showAnswer = document.getElementById('showAnswers').checked;
     let lastConcept = null;
-    document.getElementById('paperQuestionsContainer').innerHTML = set.questions.map((original, i) => {
+    document.getElementById('paperQuestions').innerHTML = set.questions.map((original, i) => {
         const q = inLanguage(original, paperLang);
-        const heading = q.concept === lastConcept ? '' : `<div class="paper-concept-title">${escapeHtml(conceptTitle(q.concept))}</div>`;
+        const heading = q.concept === lastConcept ? '' : `<h3 class="concept-heading">${escapeHtml(conceptTitle(q.concept))}</h3>`;
         lastConcept = q.concept;
         return heading + questionHtml(q, i + 1, {
             showAnswer,
             after: `<div class="pq-actions">
                 <span class="level">${escapeHtml(q.difficulty)}</span>
-                <button class="small" onclick="changeQuestion(${i})" title="New names and numbers, only in this set">Change</button>
-                <button class="small danger" onclick="removeQuestion(${i})" title="Remove from every set">Remove</button>
+                <button class="quiet" onclick="newNumbers(${i})" title="New names and numbers, only in Set ${set.name}">New numbers</button>
+                <button class="quiet" onclick="openPicker(${i})" title="Another question type, in every set">Swap</button>
+                <button class="quiet" onclick="removeQuestion(${i})" title="Remove from every set">Remove</button>
             </div>`
         });
-    }).join('') || '<div class="empty"><h2>This paper is empty</h2><p>Open "Questions", make some, select the ones you want and press "Add to paper".</p></div>';
-
-    document.getElementById('paperDownloadBar').hidden = !set.questions.length;
-    document.getElementById('printSetBtn').textContent = `Print Set ${set.name}`;
-    document.getElementById('printAllBtn').hidden = paper.sets.length < 2;
-}
-
-/** The "Add to paper" bar in the Questions tab. */
-function updateActivePaperLabel() {
-    const paper = activePaper();
-    document.getElementById('activePaperLabel').textContent = paper ? paper.name : 'None';
-    const canAdd = Boolean(paper && window.generatedQuestionsRaw && window.generatedQuestionsRaw.length);
-    document.getElementById('addToPaperBar').hidden = !canAdd;
+    }).join('') || '<div class="empty"><h2>This paper is empty</h2><p>Add questions, then press "+ Set" for variations.</p></div>';
 }
