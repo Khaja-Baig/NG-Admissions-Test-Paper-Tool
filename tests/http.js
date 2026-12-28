@@ -2,9 +2,10 @@
 
 const BASE = process.env.BASE || 'http://localhost:3000';
 
+/** As the admin of fakeFirebase.js, unless the headers say otherwise. */
 async function request(method, path, body, headers = {}) {
     const res = await fetch(BASE + path, {
-        method, redirect: 'manual', headers: { 'Content-Type': 'application/json', ...headers }, body: body === undefined ? undefined : JSON.stringify(body)
+        method, redirect: 'manual', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer test', ...headers }, body: body === undefined ? undefined : JSON.stringify(body)
     });
     const text = await res.text();
     let data = text;

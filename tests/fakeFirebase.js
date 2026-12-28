@@ -1,7 +1,7 @@
 // Stands in for Firebase so the admin tests run without a real project:
 //   node -r ./tests/fakeFirebase.js server/index.js
-// Data lives in memory, and any login token except "bad" is accepted.
-// The login "test" is the owner of the paid AI key; see fakeAI.js.
+// Data lives in memory. The token of a login is its id: "test" is an admin and the owner of the
+// paid AI key (fakeAI.js), "teacher" is a user, any other is a stranger, and "bad" is refused.
 
 const path = require('path');
 const schools = require('../data/schools.json');
@@ -12,7 +12,8 @@ const mergeMaps = (old, change) => Object.entries(change).reduce((all, [k, v]) =
 const data = {
     // As the first version of the tool saved it
     displayConfig: new Map([['main', { conceptDisplayTitles: { percentages: 'Percentages' }, schoolFullNames: { SOP: 'School Of Programming' } }]]),
-    schools: new Map(), questionTypes: new Map()
+    schools: new Map(), questionTypes: new Map(),
+    people: new Map(process.env.EMPTY_DATABASE ? [] : [['test', { email: 'owner@example.org', role: 'admin', since: 0 }], ['teacher', { email: 'teacher@example.org', role: 'user', since: 0 }]])
 };
 for (const [id, { label, blueprint }] of Object.entries(process.env.EMPTY_DATABASE ? {} : schools)) {
     // Keys in alphabetical order, as Firestore returns them
@@ -42,14 +43,31 @@ const db = {
         })
     })
 };
+
+// The logins of the project: uid → { email, password, emailVerified, loggedInAt }
+const logins = new Map([['test', { email: 'owner@example.org' }], ['teacher', { email: 'teacher@example.org' }]]);
 const admin = {
+    logins,
     auth: () => ({
         verifyIdToken: async token => {
             if (token === 'bad') throw new Error('bad token');
-            return { uid: token, email: token === 'test' ? 'owner@example.org' : `${token}@example.org` };
-        }
+            const { email = `${token}@example.org`, loggedInAt = 1 } = logins.get(token) || {};
+            return { uid: token, email, auth_time: loggedInAt };
+        },
+        getUserByEmail: async email => {
+            const found = [...logins].find(([, l]) => l.email === email);
+            if (!found) throw Object.assign(new Error('no such user'), { code: 'auth/user-not-found' });
+            return { uid: found[0], emailVerified: false, ...found[1] };
+        },
+        createUser: async ({ email, password }) => {
+            const uid = `uid-${logins.size}`;
+            logins.set(uid, { email, password });
+            return { uid };
+        },
+        updateUser: async (uid, change) => { Object.assign(logins.get(uid), change); },
+        generatePasswordResetLink: async email => `https://example.org/choose?for=${email}`
     })
 };
 
 const file = path.join(__dirname, '..', 'server', 'firebase.js');
-require.cache[file] = { id: file, filename: file, loaded: true, exports: { db, admin } };
+require.cache[file] = { id: file, filename: file, loaded: true, exports: { db, admin, open: false } };

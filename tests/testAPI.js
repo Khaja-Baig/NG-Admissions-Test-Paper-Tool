@@ -1,4 +1,4 @@
-// The server as everyone can use it, without a login. Needs a running server: see run.js
+// The server as everyone on the list can use it. Needs a running server: see run.js
 
 const vm = require('vm');
 const { request, run } = require('./http');
@@ -23,8 +23,18 @@ run('Server', async t => {
     }
     t('an unknown address', (await get('/api/nothing')).status === 404 && Boolean((await get('/api/nothing')).body.error));
 
+    // ---- Login ----
+    for (const [method, path] of [['GET', '/api/data'], ['POST', '/api/papers/generate'], ['POST', '/api/types/si_find_amount/generate'], ['GET', '/api/nothing']]) {
+        const as = token => request(method, path, method === 'GET' ? undefined : { school: 'SOP' }, { Authorization: token });
+        t(`${path} needs a login`, (await as('')).status === 401 && (await as('Bearer bad')).status === 401 && (await as('Basic test')).status === 401);
+        const stranger = await as('Bearer stranger');
+        t(`${path} is closed for a login that nobody added`, stranger.status === 403 && stranger.body.kind === 'stranger' && !stranger.body.schools);
+    }
+    t('the login window of Google can answer', page.headers.get('cross-origin-opener-policy') === 'same-origin-allow-popups');
+
     // ---- Data ----
     const { body: data } = await get('/api/data');
+    t('says who is logged in', data.me.email === 'owner@example.org' && data.me.role === 'admin');
     t('4 schools, 28 types, 6 concepts', Object.keys(data.schools).length === 4 && data.questionTypes.length === 28 && Object.keys(data.concepts).length === 6);
     t('concepts in the order of the paper', Object.keys(data.schools.SOP.blueprint)[0] === 'number patterns');
     t('names of schools', data.schools.SOP.label === 'School of Programming (SOP)' && data.schools.SOP.fullName === 'School Of Programming');

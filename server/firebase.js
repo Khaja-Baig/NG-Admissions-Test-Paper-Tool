@@ -23,4 +23,5 @@ function connect() {
     }
 }
 
-module.exports = { db: connect(), admin };
+// "open": no Firebase was asked for, so nobody has to log in. With a mistake in the key, the tool stays closed.
+module.exports = { db: connect(), admin, open: !process.env.FIREBASE_PROJECT_ID };

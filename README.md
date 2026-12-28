@@ -14,8 +14,8 @@ npm test           # every test; needs no key and no database
 npm run start:fake # with stand-ins for the database and the AI, to try Setup. The login is not real.
 ```
 
-Without a database the tool uses the schools in `data/schools.json`: papers work, but Setup
-cannot save. Copy `.env.example` to `.env` to connect one. The first start puts the schools in
+Without Firebase the tool uses the schools in `data/schools.json`: papers work, but nothing
+can be saved. Copy `.env.example` to `.env` to connect one. The first start puts the schools in
 an empty database.
 
 ## Where things are
@@ -25,11 +25,25 @@ an empty database.
 | `public/` | The screens: `app.html`, `styles.css` and one script for each part. `sw.js` keeps the tool working without internet. |
 | `engine/` | Makes and checks questions and papers. Used by the server, and by the browser without internet. `api.js` lists what it can be asked. |
 | `data/` | Schools, concepts, words and question types, as plain data. How to write a question type: `data/questionTypes/README.md`. |
-| `server/` | `index.js` (addresses), `admin.js` (Setup, with a login), `store.js` (database), `ai.js`, `aiCompanies.js` and `typeJobs.js` (new question types with AI). |
+| `server/` | `index.js` (addresses), `admin.js` (Setup), `auth.js` and `people.js` (logins and roles), `store.js` (database), `ai.js`, `aiCompanies.js` and `typeJobs.js` (new question types with AI). |
 | `tests/` | `run.js` runs them all. |
 | `Reference Sets/` | The papers the tool started from. |
 
 Papers are kept in the browser of the person who made them, not on the server.
+
+## People
+
+Nobody can use the tool without a login. An admin adds people in Setup > People:
+
+- **User:** makes papers and new question types.
+- **Admin:** also changes schools and blueprints, deletes question types, and adds people.
+
+The first admins are the addresses in `ADMIN_EMAILS` on the server; the tool puts them on the
+list when it starts. People log in with Google, or choose a password with the link they get by
+email. In the Firebase console, under Authentication: switch on "Email/Password" and "Google"
+(Sign-in method), and add the address of the tool (Settings > Authorized domains).
+
+Without Firebase settings, on your own computer, there is no login.
 
 ## AI
 

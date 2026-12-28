@@ -2,7 +2,7 @@
 
 const { request, run } = require('./http');
 
-const as = (method, path, body, token = 'test') => request(method, `/api/admin${path}`, body, token ? { Authorization: `Bearer ${token}` } : {});
+const as = (method, path, body, token = 'test') => request(method, `/api/admin${path}`, body, { Authorization: token ? `Bearer ${token}` : '' });
 const data = async () => (await request('GET', '/api/data')).body;
 const generate = async (school, sets = 1) => (await request('POST', '/api/papers/generate', { school, sets })).body;
 
@@ -11,9 +11,38 @@ run('Setup', async t => {
 
     // ---- Login ----
     for (const [method, path] of [['PUT', '/schools/SOP'], ['DELETE', '/schools/SOP'], ['PUT', '/concepts/percentages'], ['POST', '/patterns/find'], ['POST', '/patterns'],
-        ['GET', '/ai'], ['POST', '/ai/check'], ['POST', '/question-types/drafts'], ['GET', '/question-types/drafts/x'], ['POST', '/question-types/drafts/x/approve'], ['DELETE', '/question-types/x']]) {
+        ['GET', '/ai'], ['POST', '/ai/check'], ['POST', '/question-types/drafts'], ['GET', '/question-types/drafts/x'], ['POST', '/question-types/drafts/x/approve'], ['DELETE', '/question-types/x'],
+        ['GET', '/people'], ['POST', '/people'], ['PUT', '/people/teacher'], ['DELETE', '/people/teacher'], ['POST', '/people/teacher/link']]) {
         for (const token of ['bad', '']) t(`${method} ${path} needs a login`, (await as(method, path, method === 'GET' ? undefined : {}, token)).status === 401);
     }
+
+    // ---- A user is not an admin ----
+    const before = JSON.stringify((await data()).schools);
+    for (const [method, path, body] of [['PUT', '/schools/SOP', { label: 'x', blueprint: {} }], ['DELETE', '/schools/SOP'], ['PUT', '/concepts/percentages', { title: 'x', explanation: [] }], ['DELETE', '/question-types/x'],
+        ['GET', '/people'], ['POST', '/people', { email: 'friend@example.org', role: 'admin' }], ['PUT', '/people/teacher', { role: 'admin' }], ['DELETE', '/people/test'], ['POST', '/people/test/link', {}]]) {
+        t(`${method} ${path} is only for admins`, (await as(method, path, body, 'teacher')).status === 403 && (await as(method, path, body, 'stranger')).status === 403);
+    }
+    t('and nothing changed', JSON.stringify((await data()).schools) === before && (await as('GET', '/people')).body.people.length === 2);
+    t('a user can make papers', (await request('POST', '/api/papers/generate', { school: 'SOP' }, { Authorization: 'Bearer teacher' })).status === 200);
+
+    // ---- People ----
+    const people = async () => (await as('GET', '/people')).body.people;
+    let p = await as('POST', '/people', { email: ' New.Person@Example.org ' });
+    const newcomer = (await people()).find(x => x.email === 'new.person@example.org');
+    t('a person is added as a user', p.status === 201 && p.body.email === 'new.person@example.org' && newcomer.role === 'user');
+    const mine = async path => (await request('GET', path, undefined, { Authorization: `Bearer ${newcomer.uid}` }));
+    t('and can log in', (await mine('/api/data')).body.me.role === 'user' && (await mine('/api/admin/people')).status === 403);
+    t('nobody twice', (await as('POST', '/people', { email: 'new.person@example.org' })).status === 409);
+    for (const body of [{}, { email: 'x' }, { email: 5 }, { email: 'a@b.org, c@d.org' }, { email: '<b>@example.org' }, { email: 'a@b.org', role: 'king' }, { email: 'a@b.org', role: null }]) {
+        t(`adding ${JSON.stringify(body)} → 400`, (await as('POST', '/people', body)).status === 400);
+    }
+    t('a user becomes an admin', (await as('PUT', `/people/${newcomer.uid}`, { role: 'admin' })).status === 200 && (await mine('/api/admin/people')).status === 200);
+    t('and a user again', (await as('PUT', `/people/${newcomer.uid}`, { role: 'user' })).status === 200 && (await mine('/api/admin/people')).status === 403);
+    t('there is no other role', (await as('PUT', `/people/${newcomer.uid}`, { role: 'king' })).status === 400);
+    t('a link to choose a password', (await as('POST', `/people/${newcomer.uid}/link`, {})).body.link.includes('new.person@example.org'));
+    t('nobody changes themselves', (await as('PUT', '/people/test', { role: 'user' })).status === 409 && (await as('DELETE', '/people/test')).status === 409);
+    for (const uid of ['nobody', '__proto__']) t(`${uid} → 404`, (await as('PUT', `/people/${uid}`, { role: 'user' })).status === 404 && (await as('DELETE', `/people/${uid}`)).status === 404 && (await as('POST', `/people/${uid}/link`, {})).status === 404);
+    t('a removed person is out at once', (await as('DELETE', `/people/${newcomer.uid}`)).status === 200 && (await mine('/api/data')).status === 403);
 
     // ---- Schools ----
     const save = (blueprint, id = 'TEST') => as('PUT', `/schools/${id}`, { label: 'Test School', fullName: 'Test School of Testing', blueprint });

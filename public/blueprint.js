@@ -223,13 +223,19 @@ async function deleteSchool(id) {
 
 // ---- The Setup screen ----
 
-async function showSetup(section, id) {
+async function showSetup(section = isAdmin() ? 'schools' : 'questions', id) {
+    if (!isAdmin()) section = 'questions';
+    document.querySelectorAll('[data-admin]').forEach(el => { el.hidden = !isAdmin(); });
+    document.querySelectorAll('[data-user]').forEach(el => { el.hidden = isAdmin(); });
+    document.getElementById('adminUserInfo').textContent = me.email;
+    document.getElementById('logoutBtn').hidden = !me.email;
     document.querySelectorAll('.subtab').forEach(b =>
-        b.classList.toggle('active', b.dataset.section === (section === 'questions' ? 'questions' : 'schools')));
+        b.classList.toggle('active', b.dataset.section === (section === 'school' ? 'schools' : section)));
     document.querySelectorAll('.admin-part').forEach(p => { p.hidden = p.id !== `setup-${section}`; });
     if (section === 'schools') renderSchools();
     if (section === 'school') openSchool(id);
     if (section === 'questions') renderTypes();
+    if (section === 'people') openPeople();
     try {
         const { database } = await askServer('/api/health');
         showPageMessage(database ? '' : 'The database cannot be reached, so changes in Setup cannot be saved now.');

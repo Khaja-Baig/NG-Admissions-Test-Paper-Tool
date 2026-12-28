@@ -1,5 +1,5 @@
 // ============================================================================
-// MAKING A QUESTION TYPE (a dialog, from a blueprint)
+// MAKING A QUESTION TYPE (a dialog, from a blueprint or the list of question types)
 // ============================================================================
 // A new concept with its first question, or a new type in a concept. Numbers such as
 // 2, 5, 11, 23 need no AI: the tool finds their logic. For the rest, AI writes the
@@ -346,8 +346,13 @@ async function aiApprove() {
         aiView = null;
         closeMaker();
         await loadServerData();
-        useNewType(saved, making.row);
-        toast(`"${saved.name}" is in the blueprint. Press Save to keep the blueprint.`);
+        if (isAdmin()) {
+            useNewType(saved, making.row);
+            toast(`"${saved.name}" is in the blueprint. Press Save to keep the blueprint.`);
+        } else {
+            renderTypes();
+            toast(`"${saved.name}" is ready. Use it in a paper with "Add questions".`);
+        }
     } catch (e) {
         field('aiApproveBtn').disabled = false;
         makerError(e.message);

@@ -12,7 +12,7 @@
 <body>
     <header class="topbar">
         <a class="brand" href="#"><span class="logo" aria-hidden="true"><i></i><i></i><i>A</i></span>Test Paper Tool</a>
-        <nav aria-label="Main">
+        <nav id="mainNav" aria-label="Main">
             <a href="#" data-nav="home">Papers</a>
             <a href="#setup" data-nav="setup">Setup</a>
         </nav>
@@ -21,6 +21,29 @@
     <main>
         <p id="offlineNote" class="message" role="status" hidden>No internet. You can still make, change and print papers here. Only Setup and new question types need it.</p>
         <p id="pageMessage" class="message" role="alert" hidden></p>
+
+        <!-- ============ LOGIN ============ -->
+        <div class="screen" id="screen-login" hidden>
+            <form id="loginForm" class="card login" onsubmit="event.preventDefault(); logIn()">
+                <h1>Log in</h1>
+                <p class="hint">This tool is only for people who were added by its admin.</p>
+                <button id="googleBtn" class="wide google" type="button" onclick="logInWithGoogle()">
+                    <svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>
+                    Sign in with Google</button>
+                <p class="or" aria-hidden="true">or</p>
+                <div class="field">
+                    <label for="adminEmail">Email</label>
+                    <input type="email" id="adminEmail" autocomplete="username">
+                </div>
+                <div class="field">
+                    <label for="adminPassword">Password</label>
+                    <input type="password" id="adminPassword" autocomplete="current-password">
+                </div>
+                <p id="loginError" class="message" role="alert" hidden></p>
+                <button id="loginBtn" class="primary wide" type="submit">Log in</button>
+                <button class="link" type="button" onclick="resetPassword()">First time here, or forgot the password?</button>
+            </form>
+        </div>
 
         <!-- ============ HOME ============ -->
         <div class="screen" id="screen-home">
@@ -46,6 +69,7 @@
                 <p class="hint">Kept in this browser, on this device only.</p>
                 <div class="paper-list" id="paperList"></div>
             </section>
+            <p class="hint account" id="account"></p>
         </div>
 
         <!-- ============ ONE PAPER ============ -->
@@ -85,32 +109,17 @@
         <!-- ============ SETUP ============ -->
         <div class="screen" id="screen-setup" hidden>
 
-            <form id="loginForm" class="card login" onsubmit="event.preventDefault(); adminLogin()">
-                <h1>Log in to Setup</h1>
-                <p class="hint">Setup is for changing blueprints and question types. You do not need it to make papers.</p>
-                <div class="field">
-                    <label for="adminEmail">Email</label>
-                    <input type="email" id="adminEmail" autocomplete="username">
-                </div>
-                <div class="field">
-                    <label for="adminPassword">Password</label>
-                    <input type="password" id="adminPassword" autocomplete="current-password">
-                </div>
-                <p id="loginError" class="message" role="alert" hidden></p>
-                <button id="loginBtn" class="primary wide" type="submit">Log in</button>
-                <button class="link" type="button" onclick="resetPassword()">Forgot the password?</button>
-            </form>
-
-            <div id="adminDashboard" hidden>
+            <div id="adminDashboard">
                 <div class="admin-bar">
                     <nav class="subtabs" aria-label="Setup">
-                        <a class="subtab" href="#setup" data-section="schools">Schools and blueprints</a>
+                        <a class="subtab" href="#setup" data-section="schools" data-admin>Schools and blueprints</a>
                         <a class="subtab" href="#setup/questions" data-section="questions">Question types</a>
+                        <a class="subtab" href="#setup/people" data-section="people" data-admin>People</a>
                     </nav>
                     <div class="actions">
                         <button class="small" id="aiKeyButton" onclick="openKeyDialog()">Add AI key</button>
                         <span class="hint" id="adminUserInfo"></span>
-                        <button class="small" onclick="adminLogout()">Log out</button>
+                        <button class="small" id="logoutBtn" onclick="logOut()">Log out</button>
                     </div>
                 </div>
 
@@ -160,10 +169,31 @@
                 <div class="admin-part" id="setup-questions" hidden>
                     <section class="card">
                         <h2>Question types</h2>
-                        <p class="hint">Everything a paper can use. Open a concept to see and test its questions. To make a new one, open the <a href="#setup">blueprint of a school</a>.</p>
+                        <p class="hint">Everything a paper can use. Open a concept to see and test its questions.
+                            <span data-admin>To make a new one, open the <a href="#setup">blueprint of a school</a>.</span></p>
+                        <button data-user onclick="openMaker({})">+ New concept</button>
                         <div id="typeList"></div>
                     </section>
                 </div>
+
+                <!-- People -->
+                <section class="card admin-part" id="setup-people" hidden>
+                    <h2>People</h2>
+                    <p class="hint">Only these people can open the tool. A <b>user</b> makes papers and new question types. An <b>admin</b> also changes schools and blueprints, deletes question types, and adds people.</p>
+                    <form class="row add-person" onsubmit="event.preventDefault(); addPerson()">
+                        <div class="field grow">
+                            <label for="personEmail">Email of the new person</label>
+                            <input type="email" id="personEmail" maxlength="200" autocomplete="off" placeholder="name@example.org">
+                        </div>
+                        <div class="field narrow">
+                            <label for="personRole">Role</label>
+                            <select id="personRole"><option value="user">User</option><option value="admin">Admin</option></select>
+                        </div>
+                        <button class="primary" id="addPersonBtn" type="submit">Add</button>
+                    </form>
+                    <p class="message" id="peopleNote" role="status" hidden></p>
+                    <div id="peopleList"></div>
+                </section>
             </div>
         </div>
     </main>
@@ -387,6 +417,7 @@
     <script src="trust.js"></script>
     <script src="blueprint.js"></script>
     <script src="types.js"></script>
+    <script src="people.js"></script>
     <script src="aiKey.js"></script>
     <script src="maker.js"></script>
     <script src="print.js"></script>

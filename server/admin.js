@@ -1,7 +1,7 @@
-// Setup: schools, the words of concepts, and question types. Everything here needs a login.
+// Setup: schools, the words of concepts, question types and people. * is only for admins.
 //
-//   PUT, DELETE  /schools/:id                 { label, fullName, blueprint }
-//   PUT          /concepts/:concept           { title, explanation: [line] }
+// * PUT, DELETE  /schools/:id                 { label, fullName, blueprint }
+// * PUT          /concepts/:concept           { title, explanation: [line] }
 //   POST         /patterns/find               the logic of a number pattern, without AI
 //   POST         /patterns                    a draft from a logic
 //   GET          /ai                          may this login use the paid key
@@ -9,21 +9,24 @@
 //   POST         /question-types/drafts       a draft made by AI
 //   GET          /question-types/drafts/:job  how it is going, or its examples
 //   POST         /question-types/drafts/:job/approve
-//   DELETE       /question-types/:id
+// * DELETE       /question-types/:id
+// * GET, POST    /people                      the list; { email, role }
+// * PUT, DELETE  /people/:uid                 { role }
+// * POST         /people/:uid/link            a link to choose a password
 
 const express = require('express');
-const rateLimit = require('express-rate-limit');
+const { rateLimit } = require('express-rate-limit');
 const store = require('./store');
 const typeJobs = require('./typeJobs');
 const ai = require('./ai');
-const { needsLogin } = require('./auth');
+const people = require('./people');
+const { needsAdmin } = require('./auth');
 const { refuse, isObject } = require('../engine/api');
 const { checkBlueprint } = require('../engine/papers');
 const { listTypes, isAdded, listAdded, setAdded } = require('../engine/registry');
 const { findLogic, listLogics } = require('../engine/patterns');
 
 const router = express.Router();
-router.use(needsLogin);
 
 const isText = (text, max) => typeof text === 'string' && text.trim() !== '' && text.length <= max;
 const tidy = text => text.trim().replace(/\s+/g, ' ');
@@ -33,13 +36,14 @@ async function save(action) {
     try {
         await action();
     } catch (err) {
+        if (err.status) throw err;
         refuse(`Not saved: ${err.message}`, 500);
     }
 }
 
 // ---- Schools ----
 
-router.put('/schools/:id', async (req, res) => {
+router.put('/schools/:id', needsAdmin, async (req, res) => {
     const id = req.params.id.trim().toUpperCase();
     const { label, fullName = label, blueprint = {} } = req.body || {};
     if (!/^[A-Z0-9_]{1,20}$/.test(id)) refuse('Give the school a short code of up to 20 letters and numbers');
@@ -51,7 +55,7 @@ router.put('/schools/:id', async (req, res) => {
     res.json({ id });
 });
 
-router.delete('/schools/:id', async (req, res) => {
+router.delete('/schools/:id', needsAdmin, async (req, res) => {
     const id = req.params.id.trim().toUpperCase();
     if (!Object.hasOwn(store.getSchools(), id)) refuse(`There is no school "${id}"`, 404);
     await save(() => store.deleteSchool(id));
@@ -60,7 +64,7 @@ router.delete('/schools/:id', async (req, res) => {
 
 // ---- The words of a concept ----
 
-router.put('/concepts/:concept', async (req, res) => {
+router.put('/concepts/:concept', needsAdmin, async (req, res) => {
     const { concept } = req.params;
     const { title, explanation } = req.body || {};
     if (!listTypes().some(t => t.concept === concept)) refuse(`There is no concept "${concept}"`, 404);
@@ -176,7 +180,7 @@ router.post('/question-types/drafts/:job/approve', async (req, res) => {
 });
 
 /** An added question type that no blueprint needs. */
-router.delete('/question-types/:id', async (req, res) => {
+router.delete('/question-types/:id', needsAdmin, async (req, res) => {
     const { id } = req.params;
     if (!isAdded(id)) refuse('Only question types that were added here can be deleted', 404);
 
@@ -191,5 +195,29 @@ router.delete('/question-types/:id', async (req, res) => {
     await save(() => store.deleteQuestionType(id));
     res.json({ id });
 });
+
+// ---- People ----
+
+router.use('/people', needsAdmin);
+
+router.get('/people', (req, res) => res.json({ people: people.list() }));
+
+router.post('/people', async (req, res) => {
+    let email;
+    await save(async () => { email = await people.invite(req.body || {}); });
+    res.status(201).json({ email, people: people.list() });
+});
+
+router.put('/people/:uid', async (req, res) => {
+    await save(() => people.setRole(req.params.uid, (req.body || {}).role, req.user));
+    res.json({ people: people.list() });
+});
+
+router.delete('/people/:uid', async (req, res) => {
+    await save(() => people.remove(req.params.uid, req.user));
+    res.json({ people: people.list() });
+});
+
+router.post('/people/:uid/link', async (req, res) => res.json({ link: await people.passwordLink(req.params.uid) }));
 
 module.exports = router;

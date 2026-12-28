@@ -1,8 +1,8 @@
 // ============================================================================
 // QUESTION TYPES (Setup > Question types)
 // ============================================================================
-// Lists every question type, to see and test. New ones are made from a blueprint
-// (maker.js).
+// Lists every question type, to see and test. Admins make new ones from a blueprint,
+// the others from here (maker.js).
 
 function renderTypes() {
     const keys = [...new Set(questionTypes.map(t => t.concept))];
@@ -16,16 +16,16 @@ function renderTypes() {
                         <p class="hint">${escapeHtml(t.description || '')}</p></div>
                     <span class="hint">${t.difficulties.map(escapeHtml).join(', ')}</span>
                     <button class="small" onclick="stressType('${escapeHtml(t.id)}', this)">See and test</button>
-                    ${t.added ? `<button class="small danger" onclick="deleteType('${escapeHtml(t.id)}')">Delete</button>` : ''}
+                    ${t.added && isAdmin() ? `<button class="small danger" onclick="deleteType('${escapeHtml(t.id)}')">Delete</button>` : ''}
                 </div>`).join('')}
-            <div class="concept-words">
+            ${isAdmin() ? `<div class="concept-words">
                 <label>Title on English papers
                     <input type="text" maxlength="100" value="${escapeHtml(conceptTitle(concept))}"></label>
                 <label>Explanation before the questions, on English papers
                     <textarea rows="5">${escapeHtml(concepts[concept].explanation.en.join('\n'))}</textarea></label>
                 <p class="hint">Without an explanation, the title is not printed. Hindi and Marathi papers have their own text.</p>
                 <button class="small" onclick="saveConceptWords(this)">Save title and explanation</button>
-            </div>
+            </div>` : `<button class="small" data-concept="${escapeHtml(concept)}" onclick="openMaker({ concept: this.dataset.concept })">+ New question type</button>`}
         </details>`).join('');
 }
 

@@ -12,9 +12,9 @@ const paperWords = require('../data/paperWords.json');
 
 const { MAX_QUESTIONS, MAX_SETS } = papers;
 
-/** Something is wrong with the request, in words for the screen. */
-function refuse(message, status = 400) {
-    throw Object.assign(new Error(message), { status });
+/** Something is wrong with the request, in words for the screen. "kind" tells the browser what to do. */
+function refuse(message, status = 400, kind = undefined) {
+    throw Object.assign(new Error(message), { status, kind });
 }
 
 const isObject = v => v !== null && typeof v === 'object' && !Array.isArray(v);

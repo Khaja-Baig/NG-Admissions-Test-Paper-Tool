@@ -4,8 +4,7 @@
 // A paper has one or more sets (A, B, C...). Set A comes from the school's
 // blueprint, and every other set is a variation of it, question by question.
 //
-// Papers are kept in this browser (IndexedDB), not on the server: they hold
-// answer keys, and the server has no login for the people who make papers.
+// Papers are kept in this browser (IndexedDB), not on the server.
 
 const MAX_SETS = 26; // A to Z
 let papers = [];          // newest first
@@ -131,11 +130,12 @@ function renderHome() {
                 <ul>${plan.map(p => `<li><span class="dot" style="${colourOf(p.concept)}">${escapeHtml(conceptTitle(p.concept))}</span> <b>${p.count}</b></li>`).join('')}</ul>
                 <div class="actions">
                     ${total ? `<button class="primary" onclick="makePaper('${id}')" aria-label="Make a paper for ${escapeHtml(label)}">Make paper</button>` : ''}
-                    <a href="#setup/school/${id}" aria-label="Edit the blueprint of ${escapeHtml(label)}">Edit blueprint</a>
+                    ${isAdmin() ? `<a href="#setup/school/${id}" aria-label="Edit the blueprint of ${escapeHtml(label)}">Edit blueprint</a>` : ''}
                 </div>
             </section>`;
-    }).join('') || '<div class="empty"><h2>No schools yet</h2><p>Add a school and its blueprint in <a href="#setup">Setup</a>.</p></div>';
+    }).join('') || `<div class="empty"><h2>No schools yet</h2><p>${isAdmin() ? 'Add a school and its blueprint in <a href="#setup">Setup</a>.' : 'Ask your admin to add one.'}</p></div>`;
 
+    document.getElementById('account').innerHTML = me.email ? `Logged in as ${escapeHtml(me.email)}. <button class="link" onclick="logOut()">Log out</button>` : '';
     document.getElementById('savedPapers').hidden = !papers.length;
     document.getElementById('paperList').innerHTML = papers.map(p => `
         <div class="paper-row">

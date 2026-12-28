@@ -3,6 +3,7 @@
 // With internet, everything comes from the server and a copy is kept. Without it (or while
 // the server is asleep), the copy is used, and papers are made here in the browser by the
 // same question engine. Only Setup needs the server: it changes things for everyone.
+// The page itself keeps the data of a person who is logged in, and drops it at the logout.
 
 importScripts('/engine.js'); // engine.answer(), engine.setAdded()
 
@@ -17,7 +18,7 @@ async function keepTool() {
     if (!page.ok) throw new Error('the page is not there');
     const files = [...(await page.clone().text()).matchAll(/<(?:script src|link rel="stylesheet" href)="([^"]+)"/g)].map(m => m[1].replaceAll('&amp;', '&'));
     await cache.put(PAGE, page);
-    await Promise.all([DATA, ...files].map(async file => {
+    await Promise.all(files.map(async file => {
         const other = /^https?:/.test(file); // the font and the login come from Google
         const res = await fetch(file, other ? { mode: 'no-cors' } : {}).catch(err => { if (!other) throw err; });
         if (res) await cache.put(file, res);

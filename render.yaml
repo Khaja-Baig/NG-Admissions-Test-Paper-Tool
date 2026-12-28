@@ -27,7 +27,7 @@ services:
       - key: AI_OWNER_EMAILS
         sync: false
       - key: ADMIN_EMAILS
-        sync: false   # optional, comma-separated
+        sync: false   # the first admins, comma-separated; nobody can log in without one
       - key: LOG_LEVEL
         value: info
     healthCheckPath: /api/health
