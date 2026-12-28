@@ -15,8 +15,8 @@ npm run start:fake # with stand-ins for the database and the AI, to try Setup. T
 ```
 
 Without a database the tool uses the schools in `data/schools.json`: papers work, but Setup
-cannot save. Copy `.env.example` to `.env` to connect one, then `npm run seed` once to put the
-schools in it. A school that is already there is not changed.
+cannot save. Copy `.env.example` to `.env` to connect one. The first start puts the schools in
+an empty database.
 
 ## Where things are
 

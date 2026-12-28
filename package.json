@@ -8,8 +8,7 @@
   "scripts": {
     "start": "node server/index.js",
     "start:fake": "node -r ./tests/fakeFirebase.js -r ./tests/fakeAI.js server/index.js",
-    "test": "node tests/run.js",
-    "seed": "node scripts/seedFirestore.js"
+    "test": "node tests/run.js"
   },
   "repository": {
     "type": "git",

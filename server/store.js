@@ -42,11 +42,29 @@ function readType(id, { json }) {
     }
 }
 
+const schoolDoc = ({ label, fullName, blueprint }) => ({
+    label, fullName, conceptOrder: Object.keys(blueprint),
+    concepts: Object.fromEntries(Object.entries(blueprint).map(([key, slots]) => [key, { slots }]))
+});
+
+/** The first start with a new database: all the schools of data/ go in, or none. */
+async function fillEmptyDatabase() {
+    const batch = db.batch();
+    for (const [id, school] of Object.entries(startSchools)) batch.set(db.collection('schools').doc(id), schoolDoc(school));
+    await batch.commit();
+    logger.info('The database was empty: %d schools from data/ are in it now', Object.keys(startSchools).length);
+}
+
 async function load() {
     if (db) {
         try {
-            const [schoolDocs, typeDocs, main] = await Promise.all([
-                db.collection('schools').get(), db.collection('questionTypes').get(), db.collection('displayConfig').doc('main').get()
+            let schoolDocs = await db.collection('schools').get();
+            if (schoolDocs.empty) {
+                await fillEmptyDatabase();
+                schoolDocs = await db.collection('schools').get();
+            }
+            const [typeDocs, main] = await Promise.all([
+                db.collection('questionTypes').get(), db.collection('displayConfig').doc('main').get()
             ]);
             const found = {};
             schoolDocs.forEach(doc => {
@@ -54,20 +72,17 @@ async function load() {
                 const label = data.label || doc.id;
                 found[doc.id] = { label, fullName: data.fullName || label, blueprint: blueprintOf(data) };
             });
-            if (Object.keys(found).length) {
-                const types = [];
-                typeDocs.forEach(doc => types.push(...readType(doc.id, doc.data())));
-                registry.setAdded(types);
-                const saved = (main.exists && main.data()) || {};
-                // Older versions kept the full names here
-                for (const [id, name] of Object.entries(saved.schoolFullNames || {})) if (found[id]) found[id].fullName = name;
-                schools = found;
-                words = { titles: saved.conceptDisplayTitles || {}, explanations: saved.conceptExplanations || {} };
-                source = 'firestore';
-                logger.info('%d schools and %d added question types from Firestore', Object.keys(schools).length, types.length);
-                return;
-            }
-            logger.warn('Firestore has no schools yet. Run "npm run seed" once to put them in.');
+            const types = [];
+            typeDocs.forEach(doc => types.push(...readType(doc.id, doc.data())));
+            registry.setAdded(types);
+            const saved = (main.exists && main.data()) || {};
+            // Older versions kept the full names here
+            for (const [id, name] of Object.entries(saved.schoolFullNames || {})) if (found[id]) found[id].fullName = name;
+            schools = found;
+            words = { titles: saved.conceptDisplayTitles || {}, explanations: saved.conceptExplanations || {} };
+            source = 'firestore';
+            logger.info('%d schools and %d added question types from Firestore', Object.keys(schools).length, types.length);
+            return;
         } catch (err) {
             logger.error('Could not read Firestore, trying again in a minute: %s', err.message);
             setTimeout(load, 60 * 1000).unref();
@@ -115,10 +130,7 @@ const saveMain = change => database().collection('displayConfig').doc('main').se
 async function saveSchool(id, { label, fullName, blueprint }) {
     const slots = list => list.map(({ ruleId, difficulty, count = 1 }) => ({ difficulty, count, ...(ruleId && { ruleId }) }));
     const clean = Object.fromEntries(Object.entries(blueprint).map(([key, list]) => [key, slots(list)]));
-    await database().collection('schools').doc(id).set({
-        label, fullName, conceptOrder: Object.keys(clean),
-        concepts: Object.fromEntries(Object.entries(clean).map(([key, list]) => [key, { slots: list }]))
-    });
+    await database().collection('schools').doc(id).set(schoolDoc({ label, fullName, blueprint: clean }));
     await saveMain({ schoolFullNames: { [id]: fullName } });
     schools[id] = { label, fullName, blueprint: clean };
     logger.info('School saved: %s', id);

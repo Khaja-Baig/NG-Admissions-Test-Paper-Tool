@@ -34,7 +34,7 @@ async function testServer(file, port) {
     }
 }
 
-Promise.all([test('testEngine.js'), test('testPapers.js'), test('testAuthor.js'), test('testAI.js'), testServer('testAPI.js', 3101), testServer('testAdmin.js', 3102)])
+Promise.all([test('testEngine.js'), test('testPapers.js'), test('testAuthor.js'), test('testAI.js'), test('testFirstStart.js'), testServer('testAPI.js', 3101), testServer('testAdmin.js', 3102)])
     .then(codes => {
         console.log(codes.some(Boolean) ? '\n❌ Something failed' : '\nAll tests passed');
         process.exit(codes.some(Boolean) ? 1 : 0);

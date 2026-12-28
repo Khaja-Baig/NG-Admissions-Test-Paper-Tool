@@ -14,13 +14,17 @@ const data = {
     displayConfig: new Map([['main', { conceptDisplayTitles: { percentages: 'Percentages' }, schoolFullNames: { SOP: 'School Of Programming' } }]]),
     schools: new Map(), questionTypes: new Map()
 };
-for (const [id, { label, blueprint }] of Object.entries(schools)) {
+for (const [id, { label, blueprint }] of Object.entries(process.env.EMPTY_DATABASE ? {} : schools)) {
     // Keys in alphabetical order, as Firestore returns them
     const concepts = Object.fromEntries(Object.keys(blueprint).sort().map(k => [k, { displayLabel: k, slots: blueprint[k] }]));
     data.schools.set(id, { label, concepts });
 }
 
 const db = {
+    batch: () => {
+        const writes = [];
+        return { set: (doc, value) => { writes.push([doc, value]); }, commit: async () => { for (const [doc, value] of writes) await doc.set(value); } };
+    },
     collection: name => ({
         get: async () => ({
             empty: data[name].size === 0,
