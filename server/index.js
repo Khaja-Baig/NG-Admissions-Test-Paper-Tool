@@ -17,6 +17,7 @@
 //   GET  /api/schools/:id/slots         — flat slot array (paper blueprint)
 //   GET  /api/display-config            — conceptExplanations, titles, schoolFullNames
 //   POST /api/papers/generate           — generate a full paper  { school, sets }
+//   POST /api/papers/translate          — another language       { questions, lang }
 //   POST /api/papers/variation          — new names and numbers  { questions, others }
 //
 // ============================================================================
@@ -33,7 +34,8 @@ const logger = require('./logger');
 // --- Question engine ---
 const { getType, listTypes } = require('../engine/registry');
 const { generate, signatureOf } = require('../engine');
-const { checkBlueprint, planOf, present, makeSets, varySet, canVary, MAX_QUESTIONS, MAX_SETS } = require('../engine/papers');
+const { checkBlueprint, planOf, present, makeSets, varySet, translateSet, canVary, MAX_QUESTIONS, MAX_SETS } = require('../engine/papers');
+const translations = require('../data/translations.json');
 
 // --- Data layer (Firestore-first, JSON fallback) ---
 const dataLoader = require('./dataLoader');
@@ -359,7 +361,8 @@ app.get('/api/display-config', (req, res) => {
     res.json({
         conceptExplanations: dataLoader.getConceptExplanations(),
         conceptDisplayTitles: dataLoader.getConceptDisplayTitles(),
-        schoolFullNames: dataLoader.getSchoolFullNames()
+        schoolFullNames: dataLoader.getSchoolFullNames(),
+        translations
     });
 });
 
@@ -422,6 +425,28 @@ app.post('/api/papers/variation', generateLimiter, (req, res) => {
     }
     try {
         res.json({ questions: varySet(questions, others) });
+    } catch (err) {
+        res.status(400).json({ error: err.message });
+    }
+});
+
+/**
+ * POST /api/papers/translate
+ * Body: { questions: [{ concept, source }], lang: 'hi' }
+ *
+ * Returns { question, displayOptions } for each question, with the same numbers
+ * and the same order of options.
+ */
+app.post('/api/papers/translate', generateLimiter, (req, res) => {
+    const { questions, lang } = req.body || {};
+    if (!Object.hasOwn(translations, String(lang))) {
+        return res.status(400).json({ error: `Unknown language. Valid: ${Object.keys(translations).join(', ')}` });
+    }
+    if (!Array.isArray(questions) || !questions.length || questions.length > MAX_QUESTIONS * MAX_SETS || !questions.every(canVary)) {
+        return res.status(400).json({ error: 'These questions cannot be translated' });
+    }
+    try {
+        res.json({ questions: translateSet(questions, lang) });
     } catch (err) {
         res.status(400).json({ error: err.message });
     }

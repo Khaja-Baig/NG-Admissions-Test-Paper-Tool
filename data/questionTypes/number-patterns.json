@@ -15,8 +15,8 @@
     "derive": { "sequence": "list(i, 0, length - 1, start + i * difference)" },
     "answer": "start + length * difference",
     "mistakes": ["ans + difference", "ans + 1", "ans - 1", "ans + 3", "ans - 2", "ans + 5"],
-    "contexts": [{ "text": { "en": "What will be the next term in the pattern?\n{sequence}, ___" } }],
-    "option": { "en": "{value}" }
+    "contexts": [{ "text": { "en": "What will be the next term in the pattern?\n{sequence}, ___", "hi": "इस पैटर्न में अगली संख्या क्या होगी?\n{sequence}, ___", "mr": "या पॅटर्नमध्ये पुढची संख्या कोणती असेल?\n{sequence}, ___" } }],
+    "option": { "en": "{value}", "hi": "{value}", "mr": "{value}" }
   },
   {
     "id": "increasing_difference",
@@ -38,8 +38,8 @@
     },
     "answer": "start + length * firstDifference + growth * length * (length - 1) / 2",
     "mistakes": ["ans - growth", "ans + growth", "ans - growth + 1", "ans - 1", "ans - lastDifference + firstDifference", "ans + 1", "ans + 4"],
-    "contexts": [{ "text": { "en": "What will be the next term in the pattern?\n{sequence}, ___" } }],
-    "option": { "en": "{value}" }
+    "contexts": [{ "text": { "en": "What will be the next term in the pattern?\n{sequence}, ___", "hi": "इस पैटर्न में अगली संख्या क्या होगी?\n{sequence}, ___", "mr": "या पॅटर्नमध्ये पुढची संख्या कोणती असेल?\n{sequence}, ___" } }],
+    "option": { "en": "{value}", "hi": "{value}", "mr": "{value}" }
   },
   {
     "id": "perfect_squares",
@@ -56,8 +56,8 @@
     },
     "answer": "next ^ 2",
     "mistakes": ["(next + 1) ^ 2", "ans - 2", "ans - 1", "ans - 9", "ans + 5", "ans + 10", "ans + 2"],
-    "contexts": [{ "text": { "en": "What will be the next term in the pattern?\n{sequence}, ___" } }],
-    "option": { "en": "{value}" }
+    "contexts": [{ "text": { "en": "What will be the next term in the pattern?\n{sequence}, ___", "hi": "इस पैटर्न में अगली संख्या क्या होगी?\n{sequence}, ___", "mr": "या पॅटर्नमध्ये पुढची संख्या कोणती असेल?\n{sequence}, ___" } }],
+    "option": { "en": "{value}", "hi": "{value}", "mr": "{value}" }
   },
   {
     "id": "alternating_multiplier",
@@ -72,7 +72,7 @@
     "conditions": ["x1 != x2"],
     "answer": "x2 * 9",
     "mistakes": ["x2 * 6", "x1 * 8", "x1 * 4 + x2", "x2 * 12", "x2 * 9 + x2", "x1 * 12"],
-    "contexts": [{ "text": { "en": "What will be the next term in the pattern?\n{sequence}, ___" } }],
-    "option": { "en": "{value}" }
+    "contexts": [{ "text": { "en": "What will be the next term in the pattern?\n{sequence}, ___", "hi": "इस पैटर्न में अगली संख्या क्या होगी?\n{sequence}, ___", "mr": "या पॅटर्नमध्ये पुढची संख्या कोणती असेल?\n{sequence}, ___" } }],
+    "option": { "en": "{value}", "hi": "{value}", "mr": "{value}" }
   }
 ]

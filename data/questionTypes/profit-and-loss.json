@@ -25,8 +25,8 @@
       { "kind": "type", "value": "ans.value - 10" }
     ],
     "words": { "profit": { "en": "Profit" }, "loss": { "en": "Loss" } },
-    "contexts": [{ "text": { "en": "{name} buys a {item} for ₹{costPrice} and sells it for ₹{sellingPrice}.\nDid {name.he} make a profit or a loss? How much?" } }],
-    "option": { "en": "{kind} of ₹{value}" }
+    "contexts": [{ "text": { "en": "{name} buys a {item} for ₹{costPrice} and sells it for ₹{sellingPrice}.\nDid {name.he} make a profit or a loss? How much?", "hi": "{name} एक {item} ₹{costPrice} में {name.female ? 'खरीदती' : 'खरीदता'} है और ₹{sellingPrice} में बेच {name.female ? 'देती' : 'देता'} है।\nउसे कितने रुपये का लाभ या हानि हुई?", "mr": "{name} एक {item} ₹{costPrice} ला विकत {name.female ? 'घेते' : 'घेतो'} आणि ₹{sellingPrice} ला {name.female ? 'विकते' : 'विकतो'}.\n{name.female ? 'तिला' : 'त्याला'} नफा झाला की तोटा? किती रुपयांचा?" } }],
+    "option": { "en": "{kind} of ₹{value}", "hi": "₹{value} {kind|=का/की} {kind}", "mr": "₹{value} चा {kind}" }
   },
   {
     "id": "pl_target_profit_sp",
@@ -45,8 +45,8 @@
     "conditions": ["costPrice > targetProfit"],
     "answer": "costPrice + targetProfit",
     "mistakes": ["costPrice - targetProfit", "costPrice", "targetProfit", "ans + 10", "ans - 10", "ans + 100"],
-    "contexts": [{ "text": { "en": "{name} buys a {item} for ₹{costPrice}.\n{name.He} wants to make an exact profit of ₹{targetProfit}.\nAt what price should {name.he} sell the {item}?" } }],
-    "option": { "en": "₹{value}" }
+    "contexts": [{ "text": { "en": "{name} buys a {item} for ₹{costPrice}.\n{name.He} wants to make an exact profit of ₹{targetProfit}.\nAt what price should {name.he} sell the {item}?", "hi": "{name} एक {item} ₹{costPrice} में {name.female ? 'खरीदती' : 'खरीदता'} है।\nवह ठीक ₹{targetProfit} का लाभ कमाना {name.female ? 'चाहती' : 'चाहता'} है।\nउसे यह सामान कितने रुपये में बेचना चाहिए?", "mr": "{name} एक {item} ₹{costPrice} ला विकत {name.female ? 'घेते' : 'घेतो'}.\n{name.female ? 'तिला' : 'त्याला'} बरोबर ₹{targetProfit} नफा मिळवायचा आहे.\n{name.female ? 'तिने' : 'त्याने'} ही वस्तू किती रुपयांना विकावी?" } }],
+    "option": { "en": "₹{value}", "hi": "₹{value}", "mr": "₹{value}" }
   },
   {
     "id": "pl_bulk_buy",
@@ -78,8 +78,8 @@
       { "kind": "type", "value": "ans.value + 10" }
     ],
     "words": { "profit": { "en": "Profit" }, "loss": { "en": "Loss" } },
-    "contexts": [{ "text": { "en": "A trader buys {quantity} kg of {item} at ₹{costPerUnit} per kg\nand sells all the {item} for ₹{totalSelling}.\nFind the profit or loss." } }],
-    "option": { "en": "{kind} of ₹{value}" }
+    "contexts": [{ "text": { "en": "A trader buys {quantity} kg of {item} at ₹{costPerUnit} per kg\nand sells all the {item} for ₹{totalSelling}.\nFind the profit or loss.", "hi": "एक व्यापारी {quantity} किलो {item} ₹{costPerUnit} प्रति किलो के भाव से खरीदता है और सारे {item} ₹{totalSelling} में बेच देता है।\nलाभ या हानि ज्ञात कीजिए।", "mr": "एक व्यापारी {quantity} किलो {item} ₹{costPerUnit} प्रति किलो दराने विकत घेतो आणि सर्व {item} ₹{totalSelling} ला विकतो.\nनफा किंवा तोटा काढा." } }],
+    "option": { "en": "{kind} of ₹{value}", "hi": "₹{value} {kind|=का/की} {kind}", "mr": "₹{value} चा {kind}" }
   },
   {
     "id": "pl_split_selling",
@@ -115,7 +115,7 @@
       { "kind": "other", "value": "ans.value + 5" }
     ],
     "words": { "profit": { "en": "Profit" }, "loss": { "en": "Loss" } },
-    "contexts": [{ "text": { "en": "A shopkeeper buys {totalItems} {item.many} at ₹{costPerUnit} per {item.one}.\nHe sells {soldCount} {item.many} at ₹{sellingPrice1} per {item.one} and\nthe remaining {remainingCount} {item.many} at ₹{sellingPrice2} per {item.one}.\nWhat is his total profit or loss?" } }],
-    "option": { "en": "{kind} of ₹{value}" }
+    "contexts": [{ "text": { "en": "A shopkeeper buys {totalItems} {item.many} at ₹{costPerUnit} per {item.one}.\nHe sells {soldCount} {item.many} at ₹{sellingPrice1} per {item.one} and\nthe remaining {remainingCount} {item.many} at ₹{sellingPrice2} per {item.one}.\nWhat is his total profit or loss?", "hi": "एक दुकानदार {totalItems} {item.many} ₹{costPerUnit} प्रति {item.one} के भाव से खरीदता है।\nवह {soldCount} {item.many} ₹{sellingPrice1} प्रति {item.one} के भाव से और बाकी {remainingCount} {item.many} ₹{sellingPrice2} प्रति {item.one} के भाव से बेचता है।\nउसे कुल कितने रुपये का लाभ या हानि हुई?", "mr": "एक दुकानदार {totalItems} {item.many} ₹{costPerUnit} प्रति {item.one} दराने विकत घेतो.\nतो {soldCount} {item.many} ₹{sellingPrice1} प्रति {item.one} दराने आणि {item.many|=उरलेले/उरलेल्या/उरलेली} {remainingCount} {item.many} ₹{sellingPrice2} प्रति {item.one} दराने विकतो.\nत्याला एकूण किती नफा किंवा तोटा झाला?" } }],
+    "option": { "en": "{kind} of ₹{value}", "hi": "₹{value} {kind|=का/की} {kind}", "mr": "₹{value} चा {kind}" }
   }
 ]

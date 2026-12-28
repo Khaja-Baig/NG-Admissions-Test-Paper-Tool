@@ -17,8 +17,8 @@
     "answer": "notFresh * 100 / total",
     "mistakes": ["100 - ans", "notFresh", "round(notFresh * 100 / fresh)", "fresh"],
     "optionLimit": "value < 100",
-    "contexts": [{ "text": { "en": "I bought {total} {item}, out of which {fresh} were fresh.\nWhat percentage of {item} are not fresh?" } }],
-    "option": { "en": "{value}%" }
+    "contexts": [{ "text": { "en": "I bought {total} {item}, out of which {fresh} were fresh.\nWhat percentage of {item} are not fresh?", "hi": "मैंने {total} {item} खरीदे, जिनमें से {fresh} ताज़े थे।\nकितने प्रतिशत {item} ताज़े नहीं थे?", "mr": "मी {total} {item} विकत {item|=घेतले/घेतल्या/घेतली}, त्यांपैकी {fresh} {item|=ताजे होते/ताज्या होत्या/ताजी होती}.\nकिती टक्के {item} {item|=ताजे नव्हते/ताज्या नव्हत्या/ताजी नव्हती}?" } }],
+    "option": { "en": "{value}%", "hi": "{value}%", "mr": "{value}%" }
   },
   {
     "id": "pct_after_addition",
@@ -40,8 +40,8 @@
     "answer": "finalSubset * 100 / finalTotal",
     "mistakes": ["round(finalSubset * 100 / total)", "round(subset * 100 / total)", "round(subset * 100 / finalTotal)", "100 - ans", "finalSubset"],
     "optionLimit": "value < 100",
-    "contexts": [{ "text": { "en": "{name} bought {total} flowers, out of which {subset} are {flower}.\nIf {name.he} bought {added} more {flower}, then what is the percentage of {flower}?" } }],
-    "option": { "en": "{value}%" }
+    "contexts": [{ "text": { "en": "{name} bought {total} flowers, out of which {subset} are {flower}.\nIf {name.he} bought {added} more {flower}, then what is the percentage of {flower}?", "hi": "{name} ने {total} फूल खरीदे, जिनमें से {subset} फूल {flower} के हैं।\nअगर वह {flower} के {added} फूल और खरीद ले, तो {flower} के फूलों का प्रतिशत कितना होगा?", "mr": "{name}ने {total} फुले विकत घेतली, त्यांपैकी {subset} फुले {flower}ची आहेत.\nजर {name.female ? 'तिने' : 'त्याने'} {flower}ची आणखी {added} फुले विकत घेतली, तर {flower}च्या फुलांची टक्केवारी किती होईल?" } }],
+    "option": { "en": "{value}%", "hi": "{value}%", "mr": "{value}%" }
   },
   {
     "id": "pct_reverse_find_count",
@@ -62,8 +62,8 @@
     "conditions": ["isInt(ans)"],
     "answer": "(targetPercent * (redCount + blueCount) - 100 * blueCount) / (100 - targetPercent)",
     "mistakes": ["ans + blueCount", "round(targetPercent * (redCount + blueCount) / 100) - blueCount", "round(targetPercent * redCount / 100)", "redCount - blueCount", "round(targetPercent * (redCount + blueCount) / 100)"],
-    "contexts": [{ "text": { "en": "{name} has {redCount} {colours.a} {item} and {blueCount} {colours.b} {item}.\nHow many {colours.b} {item} should {name.he} buy so that the percentage of {colours.b} {item} becomes {targetPercent}%?" } }],
-    "option": { "en": "{value}" }
+    "contexts": [{ "text": { "en": "{name} has {redCount} {colours.a} {item} and {blueCount} {colours.b} {item}.\nHow many {colours.b} {item} should {name.he} buy so that the percentage of {colours.b} {item} becomes {targetPercent}%?", "hi": "{name} के पास {redCount} {colours.a} {item} और {blueCount} {colours.b} {item} हैं।\nउसे कितने {colours.b} {item} और खरीदने चाहिए ताकि {colours.b} {item|o} का प्रतिशत {targetPercent}% हो जाए?", "mr": "{name}कडे {redCount} {colours.a|for item} {item} आणि {blueCount} {colours.b|for item} {item} आहेत.\n{colours.b|o} {item|o}ची टक्केवारी {targetPercent}% होण्यासाठी {name.female ? 'तिने' : 'त्याने'} आणखी किती {colours.b|for item} {item} विकत {item|=घ्यायला हवेत/घ्यायला हव्यात}?" } }],
+    "option": { "en": "{value}", "hi": "{value}", "mr": "{value}" }
   },
   {
     "id": "pct_part_of_whole",
@@ -82,14 +82,14 @@
     "mistakes": ["100 - ans", "subset", "total - subset", "round(subset * 100 / (total - subset))"],
     "optionLimit": "value < 100",
     "contexts": [
-      { "text": { "en": "In a class of {total} students, {subset} students are absent.\nWhat is the percentage of absent students?" } },
-      { "text": { "en": "In a class of {total} students, {subset} are girls.\nWhat is the percentage of girls in the class?" } },
-      { "text": { "en": "Out of {total} students who appeared for a test, {subset} students failed.\nWhat is the percentage of students who failed?" } },
-      { "text": { "en": "A school has {total} teachers. {subset} of them teach science.\nWhat percentage of teachers teach science?" } },
-      { "text": { "en": "In a garden, there are {total} flowers. {subset} of them are red.\nWhat is the percentage of red flowers?" } },
-      { "text": { "en": "A library has {total} books. {subset} of them are fiction.\nWhat percentage of books are fiction?" } }
+      { "text": { "en": "In a class of {total} students, {subset} students are absent.\nWhat is the percentage of absent students?", "hi": "{total} विद्यार्थियों की एक कक्षा में {subset} विद्यार्थी अनुपस्थित हैं।\nअनुपस्थित विद्यार्थियों का प्रतिशत कितना है?", "mr": "{total} विद्यार्थ्यांच्या एका वर्गात {subset} विद्यार्थी गैरहजर आहेत.\nगैरहजर विद्यार्थ्यांची टक्केवारी किती आहे?" } },
+      { "text": { "en": "In a class of {total} students, {subset} are girls.\nWhat is the percentage of girls in the class?", "hi": "{total} विद्यार्थियों की एक कक्षा में {subset} लड़कियाँ हैं।\nकक्षा में लड़कियों का प्रतिशत कितना है?", "mr": "{total} विद्यार्थ्यांच्या एका वर्गात {subset} मुली आहेत.\nवर्गातील मुलींची टक्केवारी किती आहे?" } },
+      { "text": { "en": "Out of {total} students who appeared for a test, {subset} students failed.\nWhat is the percentage of students who failed?", "hi": "एक परीक्षा देने वाले {total} विद्यार्थियों में से {subset} विद्यार्थी फ़ेल हो गए।\nफ़ेल होने वाले विद्यार्थियों का प्रतिशत कितना है?", "mr": "एक परीक्षा दिलेल्या {total} विद्यार्थ्यांपैकी {subset} विद्यार्थी नापास झाले.\nनापास झालेल्या विद्यार्थ्यांची टक्केवारी किती आहे?" } },
+      { "text": { "en": "A school has {total} teachers. {subset} of them teach science.\nWhat percentage of teachers teach science?", "hi": "एक स्कूल में {total} शिक्षक हैं। उनमें से {subset} विज्ञान पढ़ाते हैं।\nकितने प्रतिशत शिक्षक विज्ञान पढ़ाते हैं?", "mr": "एका शाळेत {total} शिक्षक आहेत. त्यांपैकी {subset} विज्ञान शिकवतात.\nकिती टक्के शिक्षक विज्ञान शिकवतात?" } },
+      { "text": { "en": "In a garden, there are {total} flowers. {subset} of them are red.\nWhat is the percentage of red flowers?", "hi": "एक बगीचे में {total} फूल हैं। उनमें से {subset} लाल हैं।\nलाल फूलों का प्रतिशत कितना है?", "mr": "एका बागेत {total} फुले आहेत. त्यांपैकी {subset} लाल आहेत.\nलाल फुलांची टक्केवारी किती आहे?" } },
+      { "text": { "en": "A library has {total} books. {subset} of them are fiction.\nWhat percentage of books are fiction?", "hi": "एक लाइब्रेरी में {total} किताबें हैं। उनमें से {subset} कहानियों की किताबें हैं।\nकितने प्रतिशत किताबें कहानियों की हैं?", "mr": "एका ग्रंथालयात {total} पुस्तके आहेत. त्यांपैकी {subset} गोष्टींची पुस्तके आहेत.\nकिती टक्के पुस्तके गोष्टींची आहेत?" } }
     ],
-    "option": { "en": "{value}%" }
+    "option": { "en": "{value}%", "hi": "{value}%", "mr": "{value}%" }
   },
   {
     "id": "pct_discount_tax_amount",
@@ -108,11 +108,11 @@
     "answer": "price * percent / 100",
     "mistakes": ["price - percent", "price + percent", "price - ans", "round(price / percent)", "round(price / 10)", "ans + percent"],
     "contexts": [
-      { "text": { "en": "The price of a {item} is ₹{price}. The shopkeeper gives a discount of {percent}%.\nWhat is the amount of the discount?" } },
-      { "text": { "en": "The price of a {item} is ₹{price}. The shopkeeper charges a tax of {percent}%.\nWhat is the amount of the tax?" } },
-      { "text": { "en": "The price of a {item} is ₹{price}. The shopkeeper offers a cashback of {percent}%.\nWhat is the amount of the cashback?" } }
+      { "text": { "en": "The price of a {item} is ₹{price}. The shopkeeper gives a discount of {percent}%.\nWhat is the amount of the discount?", "hi": "एक {item|o} की कीमत ₹{price} है। दुकानदार {percent}% की छूट देता है।\nछूट की राशि कितनी है?", "mr": "एका {item|of} किंमत ₹{price} आहे. दुकानदार {percent}% सवलत देतो.\nसवलतीची रक्कम किती आहे?" } },
+      { "text": { "en": "The price of a {item} is ₹{price}. The shopkeeper charges a tax of {percent}%.\nWhat is the amount of the tax?", "hi": "एक {item|o} की कीमत ₹{price} है। दुकानदार {percent}% टैक्स लेता है।\nटैक्स की राशि कितनी है?", "mr": "एका {item|of} किंमत ₹{price} आहे. दुकानदार {percent}% कर आकारतो.\nकराची रक्कम किती आहे?" } },
+      { "text": { "en": "The price of a {item} is ₹{price}. The shopkeeper offers a cashback of {percent}%.\nWhat is the amount of the cashback?", "hi": "एक {item|o} की कीमत ₹{price} है। दुकानदार {percent}% का कैशबैक देता है।\nकैशबैक की राशि कितनी है?", "mr": "एका {item|of} किंमत ₹{price} आहे. दुकानदार {percent}% कॅशबॅक देतो.\nकॅशबॅकची रक्कम किती आहे?" } }
     ],
-    "option": { "en": "₹{value}" }
+    "option": { "en": "₹{value}", "hi": "₹{value}", "mr": "₹{value}" }
   },
   {
     "id": "pct_marks_percentage",
@@ -132,13 +132,13 @@
     "mistakes": ["marksObtained", "100 - ans", "ans + 5", "ans - 5", "100 - totalMarks + marksObtained", "ans - 10"],
     "optionLimit": "value < 100",
     "contexts": [
-      { "text": { "en": "In a test, {name} got {marksObtained} marks out of {totalMarks}.\nWhat is {name.his} percentage?" } },
-      { "text": { "en": "In an exam, {name} got {marksObtained} marks out of {totalMarks}.\nWhat is {name.his} percentage?" } },
-      { "text": { "en": "In a quiz, {name} got {marksObtained} marks out of {totalMarks}.\nWhat is {name.his} percentage?" } },
-      { "text": { "en": "In a maths test, {name} got {marksObtained} marks out of {totalMarks}.\nWhat is {name.his} percentage?" } },
-      { "text": { "en": "In a science exam, {name} got {marksObtained} marks out of {totalMarks}.\nWhat is {name.his} percentage?" } }
+      { "text": { "en": "In a test, {name} got {marksObtained} marks out of {totalMarks}.\nWhat is {name.his} percentage?", "hi": "एक टेस्ट में {name} को {totalMarks} में से {marksObtained} अंक मिले।\nउसे कितने प्रतिशत अंक मिले?", "mr": "एका चाचणीत {name}ला {totalMarks} पैकी {marksObtained} गुण मिळाले.\n{name.female ? 'तिला' : 'त्याला'} किती टक्के गुण मिळाले?" } },
+      { "text": { "en": "In an exam, {name} got {marksObtained} marks out of {totalMarks}.\nWhat is {name.his} percentage?", "hi": "एक परीक्षा में {name} को {totalMarks} में से {marksObtained} अंक मिले।\nउसे कितने प्रतिशत अंक मिले?", "mr": "एका परीक्षेत {name}ला {totalMarks} पैकी {marksObtained} गुण मिळाले.\n{name.female ? 'तिला' : 'त्याला'} किती टक्के गुण मिळाले?" } },
+      { "text": { "en": "In a quiz, {name} got {marksObtained} marks out of {totalMarks}.\nWhat is {name.his} percentage?", "hi": "एक क्विज़ में {name} को {totalMarks} में से {marksObtained} अंक मिले।\nउसे कितने प्रतिशत अंक मिले?", "mr": "एका प्रश्नमंजूषेत {name}ला {totalMarks} पैकी {marksObtained} गुण मिळाले.\n{name.female ? 'तिला' : 'त्याला'} किती टक्के गुण मिळाले?" } },
+      { "text": { "en": "In a maths test, {name} got {marksObtained} marks out of {totalMarks}.\nWhat is {name.his} percentage?", "hi": "गणित के एक टेस्ट में {name} को {totalMarks} में से {marksObtained} अंक मिले।\nउसे कितने प्रतिशत अंक मिले?", "mr": "गणिताच्या एका चाचणीत {name}ला {totalMarks} पैकी {marksObtained} गुण मिळाले.\n{name.female ? 'तिला' : 'त्याला'} किती टक्के गुण मिळाले?" } },
+      { "text": { "en": "In a science exam, {name} got {marksObtained} marks out of {totalMarks}.\nWhat is {name.his} percentage?", "hi": "विज्ञान की एक परीक्षा में {name} को {totalMarks} में से {marksObtained} अंक मिले।\nउसे कितने प्रतिशत अंक मिले?", "mr": "विज्ञानाच्या एका परीक्षेत {name}ला {totalMarks} पैकी {marksObtained} गुण मिळाले.\n{name.female ? 'तिला' : 'त्याला'} किती टक्के गुण मिळाले?" } }
     ],
-    "option": { "en": "{value}%" }
+    "option": { "en": "{value}%", "hi": "{value}%", "mr": "{value}%" }
   },
   {
     "id": "pct_population_change",
@@ -161,12 +161,12 @@
     "answer": "isIncrease ? population + change : population - change",
     "mistakes": ["isIncrease ? population - change : population + change", "isIncrease ? population + rate : population - rate", "isIncrease ? population - rate : population + rate", "change", "ans + 10", "ans - 10"],
     "contexts": [
-      { "text": { "en": "The population of a village is {population}.\nIn one year, it {direction} by {rate}%.\nWhat will be the new population?" } },
-      { "text": { "en": "The population of a town is {population}.\nIn one year, it {direction} by {rate}%.\nWhat will be the new population?" } },
-      { "text": { "en": "A company has {population} employees.\nThis year, the number {direction} by {rate}%.\nWhat is the new number of employees?" } },
-      { "text": { "en": "The number of students in a school is {population}.\nIn one year, it {direction} by {rate}%.\nWhat will be the new number of students?" } },
-      { "text": { "en": "The price of a plot of land is ₹{population}.\nIn one year, the price {direction} by {rate}%.\nWhat is the new price?" }, "option": { "en": "₹{value}" } }
+      { "text": { "en": "The population of a village is {population}.\nIn one year, it {direction} by {rate}%.\nWhat will be the new population?", "hi": "एक गाँव की जनसंख्या {population} है।\nएक साल में इसमें {rate}% की {direction} हुई।\nनई जनसंख्या कितनी है?", "mr": "एका गावाची लोकसंख्या {population} आहे.\nएका वर्षात ती {rate}% ने {direction}.\nनवीन लोकसंख्या किती आहे?" } },
+      { "text": { "en": "The population of a town is {population}.\nIn one year, it {direction} by {rate}%.\nWhat will be the new population?", "hi": "एक शहर की जनसंख्या {population} है।\nएक साल में इसमें {rate}% की {direction} हुई।\nनई जनसंख्या कितनी है?", "mr": "एका शहराची लोकसंख्या {population} आहे.\nएका वर्षात ती {rate}% ने {direction}.\nनवीन लोकसंख्या किती आहे?" } },
+      { "text": { "en": "A company has {population} employees.\nThis year, the number {direction} by {rate}%.\nWhat is the new number of employees?", "hi": "एक कंपनी में {population} कर्मचारी हैं।\nइस साल कर्मचारियों की संख्या में {rate}% की {direction} हुई।\nकर्मचारियों की नई संख्या कितनी है?", "mr": "एका कंपनीत {population} कर्मचारी आहेत.\nया वर्षी कर्मचाऱ्यांची संख्या {rate}% ने {direction}.\nकर्मचाऱ्यांची नवीन संख्या किती आहे?" } },
+      { "text": { "en": "The number of students in a school is {population}.\nIn one year, it {direction} by {rate}%.\nWhat will be the new number of students?", "hi": "एक स्कूल में विद्यार्थियों की संख्या {population} है।\nएक साल में इसमें {rate}% की {direction} हुई।\nविद्यार्थियों की नई संख्या कितनी है?", "mr": "एका शाळेतील विद्यार्थ्यांची संख्या {population} आहे.\nएका वर्षात ती {rate}% ने {direction}.\nविद्यार्थ्यांची नवीन संख्या किती आहे?" } },
+      { "text": { "en": "The price of a plot of land is ₹{population}.\nIn one year, the price {direction} by {rate}%.\nWhat is the new price?", "hi": "ज़मीन के एक प्लॉट की कीमत ₹{population} है।\nएक साल में कीमत में {rate}% की {direction} हुई।\nनई कीमत कितनी है?", "mr": "जमिनीच्या एका प्लॉटची किंमत ₹{population} आहे.\nएका वर्षात किंमत {rate}% ने {direction}.\nनवीन किंमत किती आहे?" }, "option": { "en": "₹{value}", "hi": "₹{value}", "mr": "₹{value}" } }
     ],
-    "option": { "en": "{value}" }
+    "option": { "en": "{value}", "hi": "{value}", "mr": "{value}" }
   }
 ]

@@ -66,11 +66,32 @@ function headerBlock(lines) {
     return { html: `<div class="head">${lines.filter(Boolean).map(l => `<p>${printable(l)}</p>`).join('')}</div>` };
 }
 
-/** "NavGurukul – Screening Test", from the print settings. */
-const examName = () => {
-    const { institution, examTitle } = getPdfSettings();
-    return [institution, examTitle].filter(Boolean).join(' – ');
+const ENGLISH_SHEET = {
+    instructions: 'Instructions',
+    rules: [
+        'All questions are multiple-choice.',
+        'Choose only one correct answer for each question.',
+        'Mark the correct answer on the OMR sheet.'
+    ],
+    page: 'Page {page} of {pages}'
 };
+
+/** Everything on a paper besides its questions. What has no translation stays in English. */
+function wordsFor(lang) {
+    const t = (cachedDisplayConfig.translations || {})[lang] || {};
+    const { institution, examTitle } = getPdfSettings();
+    const exam = text => (t.examNames || {})[text] || text;
+    return {
+        lang,
+        sheet: t.sheet || ENGLISH_SHEET,
+        examName: [institution, examTitle].filter(Boolean).map(exam).join(' – '),
+        school: id => (t.schools || {})[id] || schoolFullNames[id] || id,
+        concept: key => (t.concepts || {})[key] || {
+            title: conceptDisplayTitles[key] || key,
+            explanation: conceptExplanations[key] || []
+        }
+    };
+}
 
 function questionBlock(q, number) {
     return {
@@ -81,26 +102,23 @@ function questionBlock(q, number) {
 }
 
 /** @param {string[]} heading  lines at the top of the first page */
-function paperSheet(heading, footer, questions) {
+function paperSheet(heading, footer, questions, words = wordsFor('en')) {
     const blocks = [
         headerBlock(heading),
         {
             className: 'instructions',
-            html: `<h2>Instructions</h2><ul>
-                <li>All questions are multiple-choice.</li>
-                <li>Choose only one correct answer for each question.</li>
-                <li>Mark the correct answer on the OMR sheet.</li></ul>`
+            html: `<h2>${printable(words.sheet.instructions)}</h2><ul>${words.sheet.rules.map(r => `<li>${printable(r)}</li>`).join('')}</ul>`
         }
     ];
     questions.forEach((q, i) => {
         const block = questionBlock(q, i + 1);
         if (!i || questions[i - 1].concept !== q.concept) {
-            const explanation = conceptExplanations[q.concept] || [];
+            const { title, explanation } = words.concept(q.concept);
             // As in the reference papers, a section with nothing to explain has no title
             if (explanation.length) {
                 blocks.push({
                     className: 'section rule', keep: true,
-                    html: `<h2>${printable(conceptDisplayTitles[q.concept] || q.concept)}</h2>${explanation.map(p => `<p>${printable(p)}</p>`).join('')}`
+                    html: `<h2>${printable(title)}</h2>${explanation.map(p => `<p>${printable(p)}</p>`).join('')}`
                 });
             } else {
                 block.className += ' rule';
@@ -108,7 +126,7 @@ function paperSheet(heading, footer, questions) {
         }
         blocks.push(block);
     });
-    return { blocks, footer };
+    return { blocks, footer, pageText: words.sheet.page };
 }
 
 /** One table with a column for each set. */
@@ -123,7 +141,7 @@ function answerKeySheet(heading, footer, sets) {
                 ${rows.map(i => `<tr><th>${i + 1}</th>${sets.map(s => `<td>${s.questions[i] ? s.questions[i].correctLetter : ''}</td>`).join('')}</tr>`).join('')}</table>`
         });
     }
-    return { blocks, footer };
+    return { blocks, footer, pageText: ENGLISH_SHEET.page };
 }
 
 // ---- Laying out pages ----
@@ -151,7 +169,7 @@ function layOut(doc, sheets, twoSided) {
 function fillPages(doc, sheets, twoSided) {
     let total = 0;
     doc.body.innerHTML = '';
-    sheets.forEach(({ blocks, footer }, sheetIndex) => {
+    sheets.forEach(({ blocks, footer, pageText }, sheetIndex) => {
         const pages = [];
         const addPage = () => {
             const page = doc.createElement('div');
@@ -179,7 +197,7 @@ function fillPages(doc, sheets, twoSided) {
         pages.forEach((page, i) => {
             const foot = doc.createElement('div');
             foot.className = 'foot';
-            foot.innerHTML = `<span>${printable(footer)}</span><span>Page ${i + 1} of ${pages.length}</span>`;
+            foot.innerHTML = `<span>${printable(footer)}</span><span>${pageText.replace('{page}', i + 1).replace('{pages}', pages.length)}</span>`;
             page.append(foot);
         });
         // So that the next set does not start on the back of this one
@@ -234,21 +252,29 @@ function printPages() {
 
 const fileTitle = text => text.replace(/[\\/:*?"<>|]/g, '-');
 
+const LANGUAGE_NAMES = { hi: ' (Hindi)', mr: ' (Marathi)' };
+
 function printPaper(allSets) {
     const paper = activePaper();
     const sets = allSets ? paper.sets : [paper.sets[activeSetIndex]];
-    const school = schoolFullNames[paper.school] || paper.school;
+    const words = wordsFor(paperLang);
     showPrintView(
-        fileTitle(`${paper.name} - ${allSets ? 'All sets' : `Set ${sets[0].name}`}`),
-        sets.map(s => paperSheet([examName(), school, `${paper.school} - ${s.name}`], `${paper.school} - ${s.name}`, s.questions))
+        fileTitle(`${paper.name} - ${allSets ? 'All sets' : `Set ${sets[0].name}`}${LANGUAGE_NAMES[paperLang] || ''}`),
+        sets.map(s => paperSheet(
+            [words.examName, words.school(paper.school), `${paper.school} - ${s.name}`],
+            `${paper.school} - ${s.name}`,
+            s.questions.map(q => inLanguage(q, paperLang)),
+            words
+        ))
     );
 }
 
+/** The same key fits every language: the numbers and the order of options do not change. */
 function printAnswerKey() {
     const paper = activePaper();
-    const school = schoolFullNames[paper.school] || paper.school;
+    const { examName, school } = wordsFor('en');
     showPrintView(fileTitle(`${paper.name} - Answer key`),
-        [answerKeySheet([examName(), school, 'Answer Key', paper.name], `${paper.name} - Answer key`, paper.sets)]);
+        [answerKeySheet([examName, school(paper.school), 'Answer Key', paper.name], `${paper.name} - Answer key`, paper.sets)]);
 }
 
 /** Questions from the Generate tab, with their answers on a last page of their own. */
@@ -257,7 +283,8 @@ function printGenerated() {
     if (!questions.length) return;
     const { concept, school } = questions[0];
     const title = conceptDisplayTitles[concept] || concept;
-    const heading = [examName(), schoolFullNames[school] || school];
+    const words = wordsFor('en');
+    const heading = [words.examName, words.school(school)];
     showPrintView(fileTitle(`${title} - ${questions.length} questions`), [
         paperSheet([...heading, title], title, questions),
         answerKeySheet([...heading, `${title}: Answer Key`], `${title} - Answer key`, [{ questions }])

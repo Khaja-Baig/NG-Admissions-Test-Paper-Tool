@@ -5,10 +5,11 @@
 
 const assert = require('assert');
 const { evaluate } = require('../engine/expression');
-const { generate, vary, render, checkType, solve, signatureOf } = require('../engine');
+const { generate, vary, render, checkType, solve, signatureOf, languagesOf } = require('../engine');
 const { getType, listTypes } = require('../engine/registry');
 const { getRule, listRuleIds } = require('../rules/ruleRegistry');
 const { tellCount } = require('../engine/options');
+const words = require('../data/words.json');
 const { schoolRuleMap } = require('../data/schoolConfigs.json');
 
 const SAMPLES = 400;
@@ -156,6 +157,31 @@ test('does not repeat questions already used', () => {
 test('the same seed gives the same question', () => {
     for (const type of listTypes()) assert.deepStrictEqual(generate(type, { seed: 5 }), generate(type, { seed: 5 }));
 });
+
+console.log('\nHindi and Marathi');
+for (const lang of ['hi', 'mr']) {
+    test(`${lang}: every type is translated, with the same numbers as English`, () => {
+        const numbers = r => [r.text, ...r.options.map(o => o.text)].map(t => (t.match(/\d+/g) || []).sort().join());
+        for (const type of listTypes()) {
+            assert(languagesOf(type).includes(lang), type.id);
+            eachQuestion(type, q => type.contexts.forEach((_, context) => {
+                const here = render(type, { ...q, context }, lang), en = render(type, { ...q, context });
+                const all = [here.text, ...here.options.map(o => o.text)].join(' ');
+                assert(!/[a-z{}|]/i.test(all), `${type.id}: ${all}`);
+                assert.deepStrictEqual(numbers(here), numbers(en), type.id);
+                assert.strictEqual(here.correctLetter, en.correctLetter);
+                assert.strictEqual(new Set(here.options.map(o => o.text)).size, 4);
+            }), 100);
+        }
+    });
+    test(`${lang}: every value a question can use has a translation`, () => {
+        const names = require('../data/pools.json').names.map(n => n.text.en);
+        const picks = listTypes().flatMap(t => Object.values(t.variables).flatMap(v => v.pick || []))
+            .flatMap(v => (v !== null && typeof v === 'object' ? Object.values(v) : [v]))
+            .filter(v => typeof v === 'string');
+        for (const word of [...names, ...picks]) assert(words[word.toLowerCase()]?.[lang], word);
+    });
+}
 
 console.log('\nNew content without code');
 const sample = {

@@ -10,6 +10,7 @@
 //
 // The question type format is described in data/questionTypes/README.md.
 
+const WORDS = require('../data/words.json');
 const { evaluate } = require('./expression');
 const { buildOptions, toFields, keyOf } = require('./options');
 const pools = require('../data/pools.json');
@@ -133,22 +134,63 @@ function vary(type, question, { seed, avoid = new Set() } = {}) {
 
 // ── Text ────────────────────────────────────────────────────────────────────
 
-function show(type, value, lang) {
-    if (Array.isArray(value)) return value.map(v => show(type, v, lang)).join(', ');
-    if (value !== null && typeof value === 'object') {
-        if (!value.text || !value.text[lang]) throw new Error(`No "${lang}" text for ${JSON.stringify(value)}`);
-        return value.text[lang];
-    }
-    if (typeof value === 'string') {
-        const word = (type.words || {})[value];
-        if (word && word[lang]) return word[lang];
-        if (lang !== 'en') throw new Error(`"${type.id}": the word "${value}" has no "${lang}" translation`);
-    }
-    return String(value);
+const forms = entry => (typeof entry === 'string' ? { text: entry } : entry);
+
+/** The forms of an English word in another language: { text, g, ... }. */
+function translate(type, word, lang) {
+    const own = Object.hasOwn(type.words || {}, word) && type.words[word][lang];
+    const key = word.toLowerCase();
+    const entry = own || (Object.hasOwn(WORDS, key) && WORDS[key][lang]);
+    if (!entry) throw new Error(`"${type.id}": the word "${word}" has no "${lang}" translation`);
+    return forms(entry);
 }
 
-const fill = (type, template, scope, lang) =>
-    template.replace(/\{([^{}]+)\}/g, (_, expr) => show(type, evaluate(expr, scope), lang));
+/** The English word behind a value, or null when there is nothing to translate. */
+const wordOf = value => {
+    if (value !== null && typeof value === 'object' && value.text) return value.text.en;
+    return typeof value === 'string' && /[a-z]/i.test(value) ? value : null;
+};
+
+function show(type, value, lang) {
+    if (Array.isArray(value)) return value.map(v => show(type, v, lang)).join(', ');
+    if (value !== null && typeof value === 'object' && (!value.text || !value.text.en)) {
+        throw new Error(`No text for ${JSON.stringify(value)}`);
+    }
+    if (value !== null && typeof value === 'object' && value.text[lang]) return value.text[lang];
+    const word = wordOf(value);
+    if (word === null) return String(value);
+    if (lang !== 'en') return translate(type, word, lang).text;
+    const own = Object.hasOwn(type.words || {}, word) && type.words[word].en;
+    return own || word;
+}
+
+/**
+ * {value}            the value as text
+ * {value|o}          a form of the word from data/words.json
+ * {value|=a/b/c}     a, b or c when the word is masculine, feminine or neuter
+ * {colour|for item}  the colour in the gender of the item
+ */
+function fill(type, template, scope, lang) {
+    const need = (entry, key, about) => {
+        if (entry[key] === undefined) throw new Error(`"${type.id}": "${about}" has no "${key}" in "${lang}"`);
+        return entry[key];
+    };
+    return template.replace(/\{([^{}]+)\}/g, (_, code) => {
+        const [, expr, form] = code.match(/^(.*[^|])\|([^|]+)$/) || [null, code, null];
+        const value = evaluate(expr, scope);
+        if (!form) return show(type, value, lang);
+
+        const word = translate(type, wordOf(value), lang);
+        if (form.startsWith('=')) {
+            return need(form.slice(1).split('/'), 'mfn'.indexOf(need(word, 'g', expr)), form);
+        }
+        if (form.startsWith('for ')) {
+            const other = translate(type, wordOf(evaluate(form.slice(4), scope)), lang);
+            return need(word, `${need(other, 'g', form)}p`, expr);
+        }
+        return need(word, form, expr);
+    });
+}
 
 const languagesOf = type => Object.keys(type.contexts[0].text)
     .filter(lang => type.contexts.every(c => c.text[lang] && (c.option || type.option)[lang]));

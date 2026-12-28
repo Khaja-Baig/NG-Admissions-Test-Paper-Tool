@@ -160,6 +160,12 @@
                     </div>
                     <div class="paper-toolbar">
                         <div class="paper-sets" id="paperSetTabs"></div>
+                        <label class="show-answers">Language
+                            <select id="paperLang" onchange="changeLanguage(this)">
+                                <option value="en">English</option>
+                                <option value="hi">हिन्दी</option>
+                                <option value="mr">मराठी</option>
+                            </select></label>
                         <label class="show-answers"><input type="checkbox" id="paperShowAnswers" onchange="renderActivePaper()"> Show answers</label>
                     </div>
                     <div class="plan-chips" id="paperProgressGrid"></div>

@@ -12,6 +12,8 @@ let papers = [];          // newest first
 let activePaperId = null;
 let activeSetIndex = 0;
 let papersBusy = false;
+let paperLang = 'en';
+const translated = new WeakMap(); // question -> { hi: { question, displayOptions } }
 
 // ---- Saving in the browser ----
 
@@ -106,6 +108,30 @@ async function postJson(path, body) {
 
 const varyQuestions = async (questions, others) =>
     (await postJson('/api/papers/variation', { questions: questions.map(forServer), others: others.map(forServer) })).questions;
+
+/** Fetches the text of these questions in the chosen language, if it is not here yet. */
+async function translateQuestions(questions, lang) {
+    if (lang === 'en') return;
+    const missing = questions.filter(q => !(translated.get(q) || {})[lang]);
+    if (!missing.length) return;
+    const data = await postJson('/api/papers/translate', { questions: missing.map(forServer), lang });
+    missing.forEach((q, i) => translated.set(q, { ...translated.get(q), [lang]: data.questions[i] }));
+}
+
+/** A question as it reads in this language. */
+const inLanguage = (q, lang) => (lang === 'en' ? q : { ...q, ...translated.get(q)[lang] });
+
+function changeLanguage(select) {
+    whileBusy(async () => {
+        try {
+            const paper = activePaper();
+            if (paper) await translateQuestions(paper.sets.flatMap(s => s.questions), select.value);
+            paperLang = select.value;
+        } finally {
+            select.value = paperLang; // unchanged when the translation failed
+        }
+    });
+}
 
 /** How many questions the blueprint asks for in each concept, in paper order. */
 function planFor(school) {
@@ -245,8 +271,23 @@ function insertByConcept(questions, question, order) {
 // ---- Show ----
 
 function renderPapers() {
+    const paper = activePaper();
+    const untranslated = paper && paperLang !== 'en'
+        && paper.sets.some(s => s.questions.some(q => !(translated.get(q) || {})[paperLang]));
+    if (untranslated && !papersBusy) {
+        // A new or changed question: get its text first, then show the paper
+        whileBusy(async () => {
+            try {
+                await translateQuestions(paper.sets.flatMap(s => s.questions), paperLang);
+            } catch (e) {
+                paperLang = 'en';
+                throw e;
+            }
+        });
+        return;
+    }
     renderPaperList();
-    renderActivePaper();
+    if (!untranslated) renderActivePaper();
     updateActivePaperLabel();
 }
 
@@ -268,6 +309,7 @@ function renderActivePaper() {
     if (!paper) return;
 
     const set = paper.sets[activeSetIndex];
+    document.getElementById('paperLang').value = paperLang;
     document.getElementById('activePaperTitleDisplay').textContent = paper.name;
     document.getElementById('activePaperStats').textContent =
         `${cachedSchoolLabels[paper.school] || paper.school} · ${set.questions.length} questions in each set`;
@@ -290,7 +332,8 @@ function renderActivePaper() {
     // Questions
     const showAnswers = document.getElementById('paperShowAnswers').checked;
     let lastConcept = null;
-    document.getElementById('paperQuestionsContainer').innerHTML = set.questions.map((q, i) => {
+    document.getElementById('paperQuestionsContainer').innerHTML = set.questions.map((original, i) => {
+        const q = inLanguage(original, paperLang);
         const heading = q.concept === lastConcept ? '' : `<div class="paper-concept-title">${escapeHtml(conceptTitle(q.concept))}</div>`;
         lastConcept = q.concept;
         return `${heading}

@@ -24,3 +24,17 @@ To add one, add an entry here and run `npm run test:engine`, which checks every 
 
 **Text** uses `{variable}` or any formula, e.g. `{name.he}`, `{r1 * 2}`.
 The formula language is described in `engine/expression.js`.
+
+**Languages**: write the question once per language, next to `en`. Words used as values
+(`apples`, `Aman`) are translated in `data/words.json`, which also keeps the forms a sentence
+may need. In a wording:
+
+| Write | To get |
+|---|---|
+| `{item}` | the word itself |
+| `{item\|o}` | one of its other forms, here the one before को, में, का |
+| `{item\|=थे/थीं}` | the first for a masculine word, the second for feminine, a third for neuter |
+| `{colour\|for item}` | the colour in the gender of the item |
+| `{name.female ? 'करती' : 'करता'}` | the verb for the person |
+
+A missing word or form is an error, so nothing is printed half translated.

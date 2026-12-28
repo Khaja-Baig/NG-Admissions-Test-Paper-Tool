@@ -6,7 +6,7 @@
 //   without ruleId  any question type of that concept and difficulty
 // count defaults to 1, so blueprints from before counts existed still work.
 
-const { generate, vary, render, signatureOf } = require('./index');
+const { generate, vary, render, signatureOf, languagesOf } = require('./index');
 const { getType, listTypes } = require('./registry');
 
 const MAX_QUESTIONS = 60;
@@ -155,6 +155,17 @@ function varySet(questions, others = []) {
         .map((q, i) => present(getType(q.typeId), q, questions[i].concept));
 }
 
+/** The questions in another language: same numbers, same order of options. */
+function translateSet(questions, lang) {
+    const missing = [...new Set(questions.map(q => getType(q.source.typeId))
+        .filter(type => !languagesOf(type).includes(lang)).map(type => type.name))];
+    if (missing.length) throw new Error(`Not translated yet: ${missing.join(', ')}`);
+    return questions.map(({ source }) => {
+        const { text, options } = render(getType(source.typeId), source, lang);
+        return { question: text, displayOptions: options };
+    });
+}
+
 function makeSets(blueprint, count) {
     const sets = [{ name: setName(0), questions: makeSet(blueprint) }];
     while (sets.length < count) {
@@ -179,4 +190,4 @@ function canVary(q) {
         && Array.isArray(s.options) && Boolean(s.options[s.correct]);
 }
 
-module.exports = { checkBlueprint, planOf, present, makeSets, varySet, canVary, MAX_QUESTIONS, MAX_SETS };
+module.exports = { checkBlueprint, planOf, present, makeSets, varySet, translateSet, canVary, MAX_QUESTIONS, MAX_SETS };

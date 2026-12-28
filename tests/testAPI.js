@@ -168,6 +168,12 @@ async function runAll() {
     });
     check('Variation → 200 with 16 questions', more.status === 200 && more.data.questions.length === 16);
     check('Variation keeps the question types', more.data.questions.every((q, i) => q.ruleId === made.sets[0].questions[i].ruleId));
+    const hindi = await apiPost('/api/papers/translate', { lang: 'hi', questions: made.sets.flatMap(s => s.questions).map(small) });
+    check('Translate → 200 with 48 Hindi questions', hindi.status === 200 && hindi.data.questions.length === 48
+        && hindi.data.questions.every(q => /[\u0900-\u097F]/.test(q.question) && q.displayOptions.length === 4));
+    for (const lang of ['xx', undefined, '__proto__']) {
+        check(`Translate to ${lang} → 400`, (await apiPost('/api/papers/translate', { lang, questions: made.sets[0].questions.map(small) })).status === 400);
+    }
     for (const sets of [0, 11, 1.5, 'two']) {
         check(`sets: ${sets} → 400`, (await apiPost('/api/papers/generate', { school: 'SOP', sets })).status === 400);
     }
