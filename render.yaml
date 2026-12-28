@@ -20,6 +20,12 @@ services:
         value: 1000
       - key: RATE_LIMIT_GENERATE_MAX
         value: 300
+      - key: ANTHROPIC_API_KEY
+        sync: false   # optional, for making question types with Claude
+      - key: CLAUDE_MODEL
+        sync: false
+      - key: ADMIN_EMAILS
+        sync: false   # optional, comma-separated
       - key: LOG_LEVEL
         value: info
     healthCheckPath: /api/health

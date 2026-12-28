@@ -44,7 +44,7 @@ function renderBlueprint() {
                 </select>
                 <input type="number" min="1" max="60" value="${s.count}" aria-label="Number of questions"
                     onchange="editSlot(${i}, ${j}, 'count', parseInt(this.value, 10) || 1)">
-                <button class="admin-slot-remove" aria-label="Remove row" onclick="removeSlot(${i}, ${j})">✕</button>
+                <button class="icon danger" aria-label="Remove row" onclick="removeSlot(${i}, ${j})">✕</button>
             </div>`;
         }).join('');
         const total = c.slots.reduce((n, s) => n + s.count, 0);
@@ -56,17 +56,17 @@ function renderBlueprint() {
                 </select>
                 <input type="text" aria-label="Name on screen" value="${escapeHtml(c.label)}" onchange="blueprintDraft[${i}].label = this.value.trim()">
                 <span class="concept-total">${total} ${total === 1 ? 'question' : 'questions'}</span>
-                <button class="admin-btn-sm" aria-label="Move up" ${i ? '' : 'disabled'} onclick="moveConcept(${i}, -1)">↑</button>
-                <button class="admin-btn-sm" aria-label="Move down" ${i < blueprintDraft.length - 1 ? '' : 'disabled'} onclick="moveConcept(${i}, 1)">↓</button>
-                <button class="admin-btn-sm danger" aria-label="Remove concept" onclick="removeConcept(${i})">✕</button>
+                <button class="icon" aria-label="Move up" ${i ? '' : 'disabled'} onclick="moveConcept(${i}, -1)">↑</button>
+                <button class="icon" aria-label="Move down" ${i < blueprintDraft.length - 1 ? '' : 'disabled'} onclick="moveConcept(${i}, 1)">↓</button>
+                <button class="icon danger" aria-label="Remove concept" onclick="removeConcept(${i})">✕</button>
             </div>
             ${rows}
-            <button class="admin-btn-sm" onclick="addSlot(${i})">+ Add questions</button>
+            <button class="small" onclick="addSlot(${i})">+ Add questions</button>
         </div>`;
     }).join('');
 
     const total = blueprintDraft.reduce((n, c) => n + c.slots.reduce((m, s) => m + s.count, 0), 0);
-    document.getElementById('blueprintTotal').textContent = `${total} questions in the paper`;
+    document.getElementById('blueprintTotal').textContent = `${total} questions`;
     document.getElementById('addConceptBtn').disabled = allConcepts().every(k => used.includes(k));
 }
 
@@ -116,8 +116,8 @@ async function adminSaveSchool() {
     const schoolId = document.getElementById('adminSchoolId').value.trim().toUpperCase();
     const label = document.getElementById('adminSchoolLabel').value.trim();
     const fullName = document.getElementById('adminSchoolFullName').value.trim();
-    if (!schoolId) { adminToast('School ID is required', 'error'); return; }
-    if (!label) { adminToast('Label is required', 'error'); return; }
+    if (!schoolId) { adminToast('Give the school a short code', 'error'); return; }
+    if (!label) { adminToast('Give the school a name', 'error'); return; }
 
     const concepts = Object.fromEntries(blueprintDraft.map(c => [c.concept, {
         displayLabel: c.label || conceptTitle(c.concept),

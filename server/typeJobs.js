@@ -1,0 +1,60 @@
+// Question types being made with Claude. It takes a minute or more, so the browser
+// starts a job and asks how it is going. A draft stays here, on the server, until a
+// person approves it: the browser never sends a question type to save.
+
+const { randomUUID } = require('crypto');
+const claude = require('./claude');
+const logger = require('./logger');
+const { createType, examplesOf } = require('../engine/author');
+
+const KEEP_MS = 3 * 60 * 60 * 1000;
+const MAX_RUNNING = 3;
+const jobs = new Map();
+
+function clearOld() {
+    for (const [id, job] of jobs) if (Date.now() - job.startedAt > KEEP_MS) jobs.delete(id);
+}
+
+/** @param {string} [from]  id of the job whose draft should change */
+function start({ request, concept, isNewConcept, from }) {
+    clearOld();
+    if ([...jobs.values()].filter(j => j.status === 'working').length >= MAX_RUNNING) {
+        throw new Error('Other question types are being made right now. Try again in a minute.');
+    }
+    const earlier = from && jobs.get(from);
+    if (from && !(earlier && earlier.draft)) throw new Error('This draft is no longer on the server. Start again.');
+
+    const id = randomUUID();
+    const input = earlier
+        ? { ...earlier.input, request, messages: earlier.draft.messages }
+        : { request, concept, isNewConcept };
+    const job = { input, status: 'working', step: 'Starting', startedAt: Date.now() };
+    jobs.set(id, job);
+
+    createType(input, claude.ask, step => { job.step = step; })
+        .then(draft => { Object.assign(job, { status: 'done', draft }); })
+        .catch(err => {
+            logger.warn('Question type not made: %s', err.message);
+            Object.assign(job, { status: 'failed', error: err.message });
+        });
+    return id;
+}
+
+/** What the browser may see of a job. */
+function view(id) {
+    const job = jobs.get(id);
+    if (!job) return null;
+    const { status, step, error, draft } = job;
+    if (!draft) return { status, step, error };
+    const { type, notes, solved, drafts } = draft;
+    return {
+        status, notes, solved, drafts,
+        type: { name: type.name, description: type.description, concept: type.concept, difficulties: Object.keys(type.difficulties), conceptInfo: type.conceptInfo },
+        examples: examplesOf(type)
+    };
+}
+
+const draftOf = id => (jobs.get(id) && jobs.get(id).draft) || null;
+const forget = id => jobs.delete(id);
+
+module.exports = { start, view, draftOf, forget };

@@ -19,6 +19,7 @@ const LOG_DIR = path.join(__dirname, '..', 'logs');
 
 // --- Formats ----------------------------------------------------------------
 const devFormat = format.combine(
+    format.splat(),
     format.timestamp({ format: 'HH:mm:ss' }),
     format.colorize(),
     format.printf(({ timestamp, level, message, ...meta }) => {
@@ -28,6 +29,7 @@ const devFormat = format.combine(
 );
 
 const prodFormat = format.combine(
+    format.splat(),
     format.timestamp(),
     format.json()
 );

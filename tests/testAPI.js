@@ -206,6 +206,12 @@ async function runAll() {
     check('Unknown endpoint → 404', r9.status === 404);
     check('Has error message', typeof r9.data.error === 'string');
 
+    // ── Only the page is public ─────────────────────────────────────────────
+    console.log('\n=== 19. Server files are not public ===');
+    for (const file of ['server/index.js', 'package.json', 'data/schoolConfigs.json', '.env', '.git/config']) {
+        check(`/${file} → 404`, (await fetch(`${BASE}/${file}`)).status === 404);
+    }
+
     // ── Summary ─────────────────────────────────────────────────────────────
     console.log('\n═══════════════════════════════════════');
     console.log('API RESULTS: ' + pass + '/' + (pass + fail) + ' checks passed');

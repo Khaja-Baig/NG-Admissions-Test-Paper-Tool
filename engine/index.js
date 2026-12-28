@@ -153,6 +153,8 @@ const wordOf = value => {
 
 function show(type, value, lang) {
     if (Array.isArray(value)) return value.map(v => show(type, v, lang)).join(', ');
+    // {name.text} is the same as {name}
+    if (value !== null && typeof value === 'object' && typeof value.en === 'string') value = { text: value };
     if (value !== null && typeof value === 'object' && (!value.text || !value.text.en)) {
         throw new Error(`No text for ${JSON.stringify(value)}`);
     }
@@ -212,7 +214,9 @@ function render(type, question, lang = 'en') {
 
 // ── Check a question type before it is used ─────────────────────────────────
 
-function checkType(type, { samples = 100 } = {}) {
+/** @param {number} [options.maxMs] give up on types whose limits make questions slow to find */
+function checkType(type, { samples = 100, maxMs = Infinity } = {}) {
+    const startedAt = Date.now();
     const problems = [];
     for (const field of ['id', 'concept', 'name', 'description', 'difficulties', 'variables', 'answer', 'contexts', 'option']) {
         if (!type[field]) problems.push(`"${field}" is missing`);
@@ -235,6 +239,7 @@ function checkType(type, { samples = 100 } = {}) {
         for (const difficulty of Object.keys(type.difficulties)) {
             const found = new Set();
             for (let i = 0; i < samples; i++) {
+                if (Date.now() - startedAt > maxMs) throw new Error('good questions are too hard to find: choose limits that fit the conditions more often');
                 const q = generate(type, { difficulty, seed: i });
                 found.add(signatureOf(q));
                 vary(type, q, { seed: i });

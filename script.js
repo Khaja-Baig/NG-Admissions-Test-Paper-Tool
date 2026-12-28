@@ -31,20 +31,19 @@ if (typeof firebase !== 'undefined') {
         if (user) {
             // User is signed in
             adminAuthToken = await user.getIdToken();
-            if (loginSection) loginSection.style.display = 'none';
-            if (dashboard) dashboard.style.display = 'block';
-            if (userInfo) userInfo.innerHTML = `Logged in as: <strong>${user.email}</strong>`;
+            loginSection.hidden = true;
+            dashboard.hidden = false;
+            userInfo.textContent = user.email;
 
             // If we are currently on the admin tab, refresh data
-            const adminTab = document.querySelectorAll('.tab-btn')[2];
-            if (adminTab && adminTab.classList.contains('active')) {
+            if (document.getElementById('tab-admin').classList.contains('active')) {
                 loadAdminData();
             }
         } else {
             // User is signed out
             adminAuthToken = null;
-            if (loginSection) loginSection.style.display = 'block';
-            if (dashboard) dashboard.style.display = 'none';
+            loginSection.hidden = false;
+            dashboard.hidden = true;
         }
     });
 }
@@ -60,23 +59,26 @@ async function adminLogin() {
 
     if (!email || !password) {
         errorEl.textContent = 'Please enter both email and password.';
-        errorEl.style.display = 'block';
+        errorEl.hidden = false;
         return;
     }
 
     try {
-        errorEl.style.display = 'none';
+        errorEl.hidden = true;
         loginBtn.disabled = true;
-        loginBtn.textContent = 'Authenticating...';
+        loginBtn.textContent = 'Logging in…';
         await firebase.auth().signInWithEmailAndPassword(email, password);
         // onAuthStateChanged will handle UI transition
     } catch (error) {
         console.error('Login failed:', error);
-        errorEl.textContent = error.message;
-        errorEl.style.display = 'block';
+        errorEl.textContent = {
+            'auth/network-request-failed': 'No connection to the login service. Check the internet and try again.',
+            'auth/too-many-requests': 'Too many tries. Wait a few minutes and try again.'
+        }[error.code] || 'The email or password is not right.';
+        errorEl.hidden = false;
     } finally {
         loginBtn.disabled = false;
-        loginBtn.textContent = 'Login to Dashboard';
+        loginBtn.textContent = 'Log in';
     }
 }
 
@@ -149,6 +151,7 @@ function savePdfSettings() {
     const institution = document.getElementById('pdfInstitution').value.trim();
     const examTitle = document.getElementById('pdfExamTitle').value.trim();
     localStorage.setItem('pdfSettings', JSON.stringify({ institution, examTitle }));
+    refreshPrintView();
 }
 
 function loadPdfSettings() {
@@ -159,17 +162,6 @@ function loadPdfSettings() {
     if (examEl) examEl.value = s.examTitle;
 }
 
-function togglePdfSettings() {
-    const body = document.getElementById('pdfSettingsBody');
-    const arrow = document.getElementById('pdfSettingsArrow');
-    if (body.style.display === 'none') {
-        body.style.display = 'block';
-        arrow.textContent = '▾';
-    } else {
-        body.style.display = 'none';
-        arrow.textContent = '▸';
-    }
-}
 let conceptDisplayTitles = {};
 let schoolFullNames = {};
 
@@ -234,16 +226,12 @@ async function generateQuestions() {
     const count = parseInt(document.getElementById('count').value);
 
     if (!count || count < 1) {
-        alert('Please enter a valid number of questions (minimum 1)');
+        adminToast('Enter how many questions you want.', 'error');
         return;
     }
 
     // Parse the ruleId and difficulty key from the dropdown value
     const [ruleId, difficultyKey] = difficultyValue.split('|');
-
-    // Show loading state
-    const output = document.getElementById('output');
-    output.innerHTML = '<div class="placeholder"><p>Generating questions...</p></div>';
 
     try {
         const res = await fetch(`${API}/api/rules/${ruleId}/generate-batch`, {
@@ -254,7 +242,7 @@ async function generateQuestions() {
 
         if (!res.ok) {
             const err = await res.json();
-            alert(`Error: ${err.error || 'Unknown error'}`);
+            adminToast(err.error || 'Something went wrong. Try again.', 'error');
             return;
         }
 
@@ -262,7 +250,7 @@ async function generateQuestions() {
         const questions = data.questions;
 
         if (!questions || questions.length === 0) {
-            alert('Unable to generate questions. Please try different parameters.');
+            adminToast('No questions could be made. Choose another question type.', 'error');
             return;
         }
 
@@ -273,11 +261,14 @@ async function generateQuestions() {
             q.difficulty = difficultyKey;
         });
 
-        const schoolLabel = cachedSchoolLabels[school] || school;
-        displayQuestions(questions, concept, ruleId, difficultyKey, schoolLabel);
+        window.generatedQuestionsRaw = questions;
+        document.getElementById('selectAllCheckbox').checked = false;
+        document.getElementById('downloadBtn').disabled = false;
+        renderQuestions();
+        if (questions.length < count) adminToast(`Only ${questions.length} different questions of this type are possible.`);
     } catch (e) {
         console.error('Generate failed:', e);
-        alert('Failed to connect to server. Is the server running?');
+        adminToast('Cannot reach the server. Check that it is running and try again.', 'error');
     }
 }
 
@@ -285,65 +276,36 @@ async function generateQuestions() {
 // DISPLAY FUNCTIONS
 // ========================================
 
-function displayQuestions(questions, concept, ruleId, difficultyKey, schoolLabel) {
-    const output = document.getElementById('output');
-    const questionCount = document.getElementById('questionCount');
+/** One question, the same on every screen. "before" and "after" are extra HTML. */
+function questionHtml(q, number, { showAnswer, before = '', after = '' }) {
+    const long = q.displayOptions.some(o => o.text.length > 16);
+    return `
+        <div class="paper-question-item">
+            ${before}
+            <span class="pq-number">Q${number}</span>
+            <div class="pq-content">
+                <p>${escapeHtml(q.question)}</p>
+                <div class="pq-options ${long ? 'long' : ''}">${q.displayOptions.map(o =>
+                    `<span class="${showAnswer && o.letter === q.correctLetter ? 'correct' : ''}">${o.letter}) ${escapeHtml(o.text)}</span>`).join('')}</div>
+            </div>
+            ${after}
+        </div>`;
+}
 
-    questionCount.textContent = `${questions.length} Questions`;
-
-    // Store the raw generated questions for later selection (options come from server)
-    window.generatedQuestionsRaw = [];
-
-    let html = '';
-    const answerKey = [];
-
-    questions.forEach((q, index) => {
-        const qNum = index + 1;
-
-        // displayOptions and correctLetter come from the server
-        const displayOptions = q.displayOptions || [];
-        const correctLetter = q.correctLetter || '';
-
-        // Save for later use when adding to paper
-        window.generatedQuestionsRaw.push({
-            ...q,
-            concept,
-            ruleId: q.ruleId || ruleId,
-            difficulty: difficultyKey,
-            school: document.getElementById('school').value,
-            displayOptions,
-            correctLetter
-        });
-
-        html += `<div class="question-block" data-index="${index}">`;
-        html += `<div class="question-select-row">`;
-        html += `<input type="checkbox" class="question-checkbox" data-index="${index}" onchange="updateSelectedCount()">`;
-        html += `<div class="question-number">Question ${qNum}.</div>`;
-        html += `</div>`;
-        html += `<p>${q.question.replace(/\n/g, '<br>')}</p><br>`;
-
-        displayOptions.forEach(opt => {
-            html += `<div class="option">${opt.letter}) ${opt.text}</div>`;
-        });
-
-        answerKey.push(`${qNum}. ${correctLetter}`);
-        html += `</div>`;
-    });
-
-    // Add answer key
-    html += `<div class="answer-key">`;
-    html += `<div class="answer-key-title">Answer Key</div>`;
-    answerKey.forEach(answer => {
-        html += `<div>${answer}</div>`;
-    });
-    html += `</div>`;
-
-    output.innerHTML = html;
-    document.getElementById('downloadBtn').disabled = false;
-
-    document.getElementById('selectAllCheckbox').checked = false;
-    updateSelectedCount();
+function renderQuestions() {
+    const questions = window.generatedQuestionsRaw || [];
+    if (!questions.length) return;
+    const picked = new Set([...document.querySelectorAll('#output .question-checkbox:checked')].map(cb => cb.dataset.index));
+    const canAdd = Boolean(activePaper());
+    const showAnswer = document.getElementById('showAnswers').checked;
+    document.getElementById('questionCount').textContent = `${questions.length} ${questions.length === 1 ? 'question' : 'questions'}`;
+    document.getElementById('output').innerHTML = questions.map((q, i) => questionHtml(q, i + 1, {
+        showAnswer,
+        before: canAdd ? `<input type="checkbox" class="question-checkbox" data-index="${i}" aria-label="Select question ${i + 1}"
+            ${picked.has(String(i)) ? 'checked' : ''} onchange="updateSelectedCount()">` : ''
+    })).join('');
     updateActivePaperLabel();
+    updateSelectedCount();
 }
 
 // ========================================
@@ -351,22 +313,16 @@ function displayQuestions(questions, concept, ruleId, difficultyKey, schoolLabel
 // ========================================
 
 function switchTab(tabName) {
-    // Update tab buttons
-    document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
-    document.querySelectorAll('.tab-content').forEach(tc => tc.classList.remove('active'));
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tabName));
+    document.querySelectorAll('.tab-content').forEach(c => c.classList.toggle('active', c.id === `tab-${tabName}`));
+    if (tabName === 'papers') renderPapers();
+    if (tabName === 'generate') renderQuestions();
+    if (tabName === 'admin') loadAdminData();
+}
 
-    if (tabName === 'generate') {
-        document.querySelectorAll('.tab-btn')[0].classList.add('active');
-        document.getElementById('tab-generate').classList.add('active');
-    } else if (tabName === 'papers') {
-        document.querySelectorAll('.tab-btn')[1].classList.add('active');
-        document.getElementById('tab-papers').classList.add('active');
-        renderPapers();
-    } else if (tabName === 'admin') {
-        document.querySelectorAll('.tab-btn')[2].classList.add('active');
-        document.getElementById('tab-admin').classList.add('active');
-        loadAdminData();
-    }
+function showAdminSection(name) {
+    document.querySelectorAll('.subtab').forEach(b => b.classList.toggle('active', b.dataset.section === name));
+    document.querySelectorAll('.admin-part').forEach(p => { p.hidden = p.id !== `admin-${name}`; });
 }
 
 // ========================================
@@ -374,9 +330,9 @@ function switchTab(tabName) {
 // ========================================
 
 function updateSelectedCount() {
-    const checkboxes = document.querySelectorAll('#output .question-checkbox');
     const checked = document.querySelectorAll('#output .question-checkbox:checked');
     document.getElementById('selectedCount').textContent = checked.length;
+    document.querySelector('.add-to-paper-btn').disabled = !checked.length;
 }
 
 function toggleSelectAll(masterCheckbox) {
@@ -422,17 +378,10 @@ async function loadAdminData() {
 
         // Data source
         const source = (health.dataSource && health.dataSource.source) || health.source || 'unknown';
-        const badge = document.getElementById('adminSourceBadge');
-        const text = document.getElementById('adminSourceText');
-        if (badge) {
-            badge.textContent = source;
-            badge.className = 'admin-status-badge ' + (source === 'firestore' ? 'firestore' : 'json');
-        }
-        if (text) {
-            text.textContent = source === 'firestore'
-                ? 'Connected to Firestore — data is live'
-                : 'Using local JSON files — Firestore unavailable';
-        }
+        document.getElementById('adminSourceText').textContent = source === 'json'
+            ? 'The database cannot be reached: changes cannot be saved.'
+            : 'Changes are saved for everyone.';
+        aiReady = Boolean(health.ai);
 
         // Cache
         adminRulesCache = rules.rules || [];
@@ -450,7 +399,9 @@ async function loadAdminData() {
 
         // Render all sections
         renderAdminSchools();
-        renderAdminRulesTable();
+        renderTypes();
+        renderAdminDisplayConfig();
+        renderAdminConceptLabels();
     } catch (e) {
         console.error('Failed to load admin data:', e);
         // Don't toast if it's just an auth error, the onAuthStateChanged handles UI
@@ -464,9 +415,7 @@ async function loadAdminData() {
 async function adminRefreshCache() {
     try {
         const res = await adminFetch(`${API}/api/admin/refresh`, { method: 'POST' });
-        const data = await res.json();
-        const sourceName = data.source?.source || data.data?.source || 'ok';
-        adminToast(`Cache refreshed — source: ${sourceName}`);
+        adminToast('Reloaded');
         // Reload admin data + main caches
         await loadAdminData();
         await reloadMainCaches();
@@ -478,10 +427,12 @@ async function adminRefreshCache() {
 // Reload the main app caches (so Generate/Papers tabs reflect changes)
 async function reloadMainCaches() {
     try {
-        const [schoolsRes, displayRes] = await Promise.all([
+        const [schoolsRes, displayRes, rulesRes] = await Promise.all([
             fetch(`${API}/api/schools`),
-            fetch(`${API}/api/display-config`)
+            fetch(`${API}/api/display-config`),
+            fetch(`${API}/api/rules`)
         ]);
+        cachedRules = (await rulesRes.json()).rules || [];
         const schoolsData = await schoolsRes.json();
         const displayData = await displayRes.json();
 
@@ -498,7 +449,8 @@ async function reloadMainCaches() {
         cachedSchoolConfigs = {};
         const configPromises = cachedSchools.map(s =>
             fetch(`${API}/api/schools/${s.id}/config`).then(r => r.json())
-        );        const configs = await Promise.all(configPromises);
+        );
+        const configs = await Promise.all(configPromises);
         cachedSchools.forEach((s, i) => {
             cachedSchoolConfigs[s.id] = configs[i].concepts || {};
         });
@@ -536,7 +488,7 @@ function renderAdminSchools() {
     const ids = Object.keys(adminSchoolsCache);
 
     if (ids.length === 0) {
-        grid.innerHTML = '<p style="color:var(--text-secondary); font-style:italic;">No schools configured.</p>';
+        grid.innerHTML = '<p class="hint">No schools yet.</p>';
         return;
     }
 
@@ -548,15 +500,15 @@ function renderAdminSchools() {
             ? Object.values(s.concepts).reduce((sum, c) => sum + (c.slots || []).reduce((n, slot) => n + (slot.count || 1), 0), 0)
             : 0;
 
-        html += `<div class="admin-school-card">`;
-        html += `<div class="admin-school-card-id">${id}</div>`;
-        html += `<div class="admin-school-card-label">${s.label || id}</div>`;
-        html += `<div class="admin-school-card-meta">${conceptCount} concepts · ${slotCount} questions</div>`;
-        html += `<div class="admin-school-card-actions">`;
-        html += `<button class="admin-btn-sm" onclick="adminEditSchool('${id}')">Edit</button>`;
-        html += `<button class="admin-btn-sm danger" onclick="adminDeleteSchool('${id}')">Delete</button>`;
-        html += `</div>`;
-        html += `</div>`;
+        html += `
+            <div class="admin-school-card">
+                <h3>${escapeHtml(s.label || id)}</h3>
+                <p class="hint">${conceptCount} concepts · ${slotCount} questions</p>
+                <div class="actions">
+                    <button class="small" onclick="adminEditSchool('${id}')">Edit</button>
+                    <button class="small danger" onclick="adminDeleteSchool('${id}')">Delete</button>
+                </div>
+            </div>`;
     });
     grid.innerHTML = html;
 }
@@ -566,15 +518,14 @@ function adminShowAddSchool() {
     adminEditorMode = 'add';
     adminEditingSchoolId = null;
 
-    document.getElementById('adminEditorTitle').textContent = 'Add School';
+    document.getElementById('adminEditorTitle').textContent = 'Add school';
     document.getElementById('adminSchoolId').value = '';
     document.getElementById('adminSchoolId').disabled = false;
     document.getElementById('adminSchoolLabel').value = '';
     document.getElementById('adminSchoolFullName').value = '';
     loadBlueprint({});
 
-    document.getElementById('adminSchoolEditor').style.display = '';
-    document.getElementById('adminSchoolEditor').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    showSchoolEditor(true);
 }
 
 // ---- Edit School ----
@@ -585,7 +536,7 @@ function adminEditSchool(schoolId) {
     adminEditorMode = 'edit';
     adminEditingSchoolId = schoolId;
 
-    document.getElementById('adminEditorTitle').textContent = `Edit School — ${schoolId}`;
+    document.getElementById('adminEditorTitle').textContent = `Edit ${school.label || schoolId}`;
     document.getElementById('adminSchoolId').value = schoolId;
     document.getElementById('adminSchoolId').disabled = true;
     document.getElementById('adminSchoolLabel').value = school.label || '';
@@ -593,13 +544,18 @@ function adminEditSchool(schoolId) {
 
     loadBlueprint(school.concepts);
 
-    document.getElementById('adminSchoolEditor').style.display = '';
-    document.getElementById('adminSchoolEditor').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    showSchoolEditor(true);
 }
 
 // ---- Close Editor ----
+function showSchoolEditor(open) {
+    document.getElementById('adminSchoolEditor').hidden = !open;
+    document.getElementById('adminSchoolList').hidden = open;
+    scrollTo(0, 0);
+}
+
 function adminCloseEditor() {
-    document.getElementById('adminSchoolEditor').style.display = 'none';
+    showSchoolEditor(false);
     adminEditorMode = null;
     adminEditingSchoolId = null;
 }
@@ -625,39 +581,7 @@ async function adminDeleteSchool(schoolId) {
     }
 }
 
-// ---- Render Rules Table ----
-function renderAdminRulesTable() {
-    const tbody = document.querySelector('#adminRulesTable tbody');
-    if (!tbody) return;
-
-    let html = '';
-    adminRulesCache.forEach(r => {
-        html += `<tr>`;
-        html += `<td>${r.id}</td>`;
-        html += `<td>${r.name || '—'}</td>`;
-        html += `<td>${r.concept || '—'}</td>`;
-        html += `<td>${(r.difficulties || []).join(', ')}</td>`;
-        html += `</tr>`;
-    });
-    tbody.innerHTML = html;
-}
-
-function adminToggleRules() {
-    const el = document.getElementById('adminRulesRef');
-    el.style.display = el.style.display === 'none' ? '' : 'none';
-}
-
-// ---- Display Config Editor ----
-function adminToggleDisplayConfig() {
-    const el = document.getElementById('adminDisplayConfigEditor');
-    if (el.style.display === 'none') {
-        el.style.display = '';
-        renderAdminDisplayConfig();
-    } else {
-        el.style.display = 'none';
-    }
-}
-
+// ---- Titles and explanations ----
 function renderAdminDisplayConfig() {
     const dc = adminDisplayConfigCache;
 
@@ -670,7 +594,7 @@ function renderAdminDisplayConfig() {
     Object.entries(titles).forEach(([key, val]) => {
         titlesHtml += `<div class="admin-display-row">`;
         titlesHtml += `<label>${escapeHtml(key)}</label>`;
-        titlesHtml += `<input type="text" data-config="title" data-key="${escapeHtml(key)}" value="${escapeHtml(val)}">`;
+        titlesHtml += `<input aria-label="Title of ${escapeHtml(key)}" type="text" data-config="title" data-key="${escapeHtml(key)}" value="${escapeHtml(val)}">`;
         titlesHtml += `</div>`;
     });
     titlesContainer.innerHTML = titlesHtml;
@@ -682,7 +606,7 @@ function renderAdminDisplayConfig() {
     Object.entries(names).forEach(([key, val]) => {
         namesHtml += `<div class="admin-display-row">`;
         namesHtml += `<label>${escapeHtml(key)}</label>`;
-        namesHtml += `<input type="text" data-config="fullName" data-key="${escapeHtml(key)}" value="${escapeHtml(val)}">`;
+        namesHtml += `<input aria-label="Name of ${escapeHtml(key)}" type="text" data-config="fullName" data-key="${escapeHtml(key)}" value="${escapeHtml(val)}">`;
         namesHtml += `</div>`;
     });
     namesContainer.innerHTML = namesHtml;
@@ -695,7 +619,7 @@ function renderAdminDisplayConfig() {
         const text = Array.isArray(paragraphs) ? paragraphs.join('\n') : String(paragraphs);
         explHtml += `<div class="admin-display-row">`;
         explHtml += `<label>${escapeHtml(key)}</label>`;
-        explHtml += `<textarea rows="4" data-config="explanation" data-key="${escapeHtml(key)}">${escapeHtml(text)}</textarea>`;
+        explHtml += `<textarea aria-label="Explanation of ${escapeHtml(key)}" rows="4" data-config="explanation" data-key="${escapeHtml(key)}">${escapeHtml(text)}</textarea>`;
         explHtml += `</div>`;
     });
     explContainer.innerHTML = explHtml;
@@ -714,7 +638,7 @@ async function adminSaveDisplayConfig() {
 
     const conceptExplanations = {};
     document.querySelectorAll('[data-config="explanation"]').forEach(el => {
-        conceptExplanations[el.dataset.key] = el.value.split('\n');
+        conceptExplanations[el.dataset.key] = el.value.trim() ? el.value.split('\n') : [];
     });
 
     try {
@@ -728,22 +652,11 @@ async function adminSaveDisplayConfig() {
             return;
         }
 
-        adminToast('Display config saved');
+        adminToast('Saved');
         await loadAdminData();
         await reloadMainCaches();
     } catch (e) {
         adminToast('Save failed: ' + e.message, 'error');
-    }
-}
-
-// ---- Concept Labels Editor ----
-function adminToggleConceptLabels() {
-    const el = document.getElementById('adminConceptLabelsEditor');
-    if (el.style.display === 'none') {
-        el.style.display = '';
-        renderAdminConceptLabels();
-    } else {
-        el.style.display = 'none';
     }
 }
 
@@ -767,7 +680,7 @@ function renderAdminConceptLabels() {
 
         html += `<div class="admin-display-row">`;
         html += `<label>${escapeHtml(key)}</label>`;
-        html += `<input type="text" data-concept-label="${escapeHtml(key)}" value="${escapeHtml(existing || key)}">`;
+        html += `<input aria-label="Name of ${escapeHtml(key)}" type="text" data-concept-label="${escapeHtml(key)}" value="${escapeHtml(existing || key)}">`;
         html += `</div>`;
     });
 
@@ -791,7 +704,7 @@ async function adminSaveConceptLabels() {
             return;
         }
 
-        adminToast('Concept labels saved');
+        adminToast('Saved');
         await loadAdminData();
         await reloadMainCaches();
     } catch (e) {
@@ -872,10 +785,8 @@ document.addEventListener('DOMContentLoaded', async function () {
 
         await loadPapers();
 
-        console.log('Question Generator Ready — powered by API');
     } catch (e) {
         console.error('Failed to initialize:', e);
-        document.getElementById('output').innerHTML =
-            '<div class="placeholder"><p style="color:red;">Failed to connect to server. Make sure the server is running (npm start).</p></div>';
+        showPaperMessage('Cannot reach the server. Check that it is running, then reload this page.');
     }
 });

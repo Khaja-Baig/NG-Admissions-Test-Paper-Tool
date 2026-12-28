@@ -32,10 +32,12 @@ const rateLimit = require('express-rate-limit');
 const logger = require('./logger');
 
 // --- Question engine ---
-const { getType, listTypes } = require('../engine/registry');
+const { getType, listTypes, isAdded, listAdded, setAdded } = require('../engine/registry');
 const { generate, signatureOf } = require('../engine');
 const { checkBlueprint, planOf, present, makeSets, varySet, translateSet, canVary, MAX_QUESTIONS, MAX_SETS } = require('../engine/papers');
 const translations = require('../data/translations.json');
+const typeJobs = require('./typeJobs');
+const claude = require('./claude');
 
 // --- Data layer (Firestore-first, JSON fallback) ---
 const dataLoader = require('./dataLoader');
@@ -80,6 +82,15 @@ const generateLimiter = rateLimit({
     message: { error: 'Generation rate limit reached — please wait before generating more.' }
 });
 
+// Each question type made with Claude costs money
+const aiLimiter = rateLimit({
+    windowMs: 60 * 60 * 1000,
+    max: parseInt(process.env.RATE_LIMIT_AI_MAX, 10) || 30,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { error: 'Many question types were made in the last hour. Try again later.' }
+});
+
 // Apply general limiter to all /api/ routes
 app.use('/api/', apiLimiter);
 
@@ -90,7 +101,7 @@ app.use((req, res, next) => {
     const origEnd = res.end.bind(res);
     res.end = function (...args) {
         const ms = Date.now() - start;
-        const body = req.method === 'POST' ? ` ${JSON.stringify(req.body)}` : '';
+        const body = req.method === 'POST' ? ` ${(JSON.stringify(req.body) || '').slice(0, 300)}` : '';
         logger.info(`${req.method} ${req.originalUrl}${body} → ${res.statusCode} (${ms}ms)`);
         origEnd(...args);
     };
@@ -98,7 +109,11 @@ app.use((req, res, next) => {
 });
 
 // ── Static files (serve the browser app) ────────────────────────────────────
-app.use(express.static(path.join(__dirname, '..')));
+// Only these files: the folder also holds server code and may hold private keys
+const BROWSER_FILES = ['app.html', 'styles.css', 'script.js', 'papers.js', 'blueprint.js', 'types.js', 'print.js'];
+app.get(BROWSER_FILES.map(f => `/${f}`), (req, res) => {
+    res.sendFile(path.join(__dirname, '..', path.basename(req.path)));
+});
 
 // Redirect root to app.html
 app.get('/', (req, res) => {
@@ -181,6 +196,7 @@ app.get('/api/health', (req, res) => {
         rules: listTypes().length,
         schools: dataLoader.listSchools().length,
         dataSource: dataLoader.getDataSource(),
+        ai: claude.isReady(),
         timestamp: new Date().toISOString()
     });
 });
@@ -200,7 +216,8 @@ app.get('/api/rules', (req, res) => {
         tags: r.tags,
         gradeLevel: r.gradeLevel,
         answerType: answerTypeOf(r),
-        difficulties: Object.keys(r.difficulties)
+        difficulties: Object.keys(r.difficulties),
+        added: isAdded(r.id)
     }));
     res.json({ rules });
 });
@@ -362,7 +379,7 @@ app.get('/api/display-config', (req, res) => {
         conceptExplanations: dataLoader.getConceptExplanations(),
         conceptDisplayTitles: dataLoader.getConceptDisplayTitles(),
         schoolFullNames: dataLoader.getSchoolFullNames(),
-        translations
+        translations: dataLoader.getTranslations()
     });
 });
 
@@ -594,6 +611,81 @@ app.put('/api/admin/concept-labels', verifyAdmin, async (req, res) => {
         res.json({ message: 'Concept labels updated', labels });
     } catch (err) {
         res.status(500).json({ error: 'Failed to update concept labels: ' + err.message });
+    }
+});
+
+// ---------- Question types made with Claude ----------------------------------
+
+const badText = (text, max) => typeof text !== 'string' || !text.trim() || text.length > max;
+
+/**
+ * POST /api/admin/question-types/drafts
+ * Body: { request, concept } to start, or { request, from } to change a draft.
+ * "concept" is a concept key or the name of a new concept.
+ */
+app.post('/api/admin/question-types/drafts', verifyAdmin, aiLimiter, (req, res) => {
+    const { request, concept, from } = req.body || {};
+    if (!claude.isReady()) {
+        return res.status(503).json({ error: 'This needs a Claude API key on the server (ANTHROPIC_API_KEY and CLAUDE_MODEL).' });
+    }
+    if (badText(request, 4000)) return res.status(400).json({ error: 'Describe the question, or paste a sample, in up to 4000 letters.' });
+    if (!from && (badText(concept, 60) || !/^[\p{L}\p{N} ,&'()-]+$/u.test(concept))) {
+        return res.status(400).json({ error: 'Choose a concept, or give a new one a short name.' });
+    }
+    try {
+        const key = from ? undefined : concept.trim().toLowerCase().replace(/\s+/g, ' ');
+        const isNewConcept = !listTypes().some(t => t.concept === key);
+        res.status(202).json({ job: typeJobs.start({ request: request.trim(), concept: key, isNewConcept, from }) });
+    } catch (err) {
+        res.status(409).json({ error: err.message });
+    }
+});
+
+/** GET a job: how it is going, or its draft with new examples each time. */
+app.get('/api/admin/question-types/drafts/:job', verifyAdmin, (req, res) => {
+    const job = typeJobs.view(req.params.job);
+    if (!job) return res.status(404).json({ error: 'This draft is no longer on the server. Start again.' });
+    res.json(job);
+});
+
+/** POST: a person approves a draft, and it can be used in papers. */
+app.post('/api/admin/question-types/drafts/:job/approve', verifyAdmin, async (req, res) => {
+    const draft = typeJobs.draftOf(req.params.job);
+    if (!draft) return res.status(404).json({ error: 'This draft is no longer on the server. Start again.' });
+    if (draft.saving) return res.status(409).json({ error: 'This draft is being saved already' });
+    draft.saving = true;
+    try {
+        // More types of an added concept carry its title and explanation too
+        const sibling = listAdded().find(t => t.concept === draft.type.concept && t.conceptInfo);
+        const type = sibling ? { ...draft.type, conceptInfo: sibling.conceptInfo } : draft.type;
+        await dataLoader.saveQuestionType(type, req.user.email);
+        typeJobs.forget(req.params.job);
+        res.json({ id: type.id, name: type.name, concept: type.concept });
+    } catch (err) {
+        draft.saving = false;
+        res.status(500).json({ error: 'Failed to save: ' + err.message });
+    }
+});
+
+/** DELETE an added question type that no blueprint needs. */
+app.delete('/api/admin/question-types/:id', verifyAdmin, async (req, res) => {
+    const { id } = req.params;
+    if (!isAdded(id)) return res.status(404).json({ error: 'Only question types that were added here can be deleted' });
+
+    const brokenSchools = () => Object.entries(dataLoader.getSchoolRuleMap())
+        .filter(([, blueprint]) => checkBlueprint(blueprint).length).map(([school]) => school);
+    const all = listAdded();
+    const before = brokenSchools();
+    setAdded(all.filter(t => t.id !== id));
+    const needIt = brokenSchools().filter(s => !before.includes(s));
+    setAdded(all);
+    if (needIt.length) return res.status(409).json({ error: `The blueprint of ${needIt.join(', ')} needs this question type. Change the blueprint first.` });
+
+    try {
+        await dataLoader.deleteQuestionType(id);
+        res.json({ message: 'Question type deleted' });
+    } catch (err) {
+        res.status(500).json({ error: 'Failed to delete: ' + err.message });
     }
 });
 

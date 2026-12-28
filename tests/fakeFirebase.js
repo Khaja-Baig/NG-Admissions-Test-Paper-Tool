@@ -7,7 +7,7 @@ const { schoolRuleMap, schoolLabels } = require('../data/schoolConfigs.json');
 const display = require('../data/displayConfig.json');
 
 const copy = v => JSON.parse(JSON.stringify(v));
-const data = { schools: new Map(), displayConfig: new Map([['main', copy(display)]]) };
+const data = { schools: new Map(), displayConfig: new Map([['main', copy(display)]]), questionTypes: new Map() };
 for (const [id, concepts] of Object.entries(schoolRuleMap)) {
     // Keys in alphabetical order, as Firestore returns them
     const sorted = Object.fromEntries(Object.keys(concepts).sort().map(k => [k, { displayLabel: k, slots: concepts[k] }]));

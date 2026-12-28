@@ -209,11 +209,12 @@ function fillPages(doc, sheets, twoSided) {
 
 // ---- The print view ----
 
-let printView = null; // { sheets, title }
+let printView = null; // { title, build }
 
-function showPrintView(title, sheets) {
-    printView = { title, sheets };
-    document.getElementById('twoSidedField').hidden = sheets.length < 2;
+/** @param {Function} build  makes the sheets, again when the heading changes */
+function showPrintView(title, build) {
+    printView = { title, build };
+    document.getElementById('twoSidedField').hidden = build().length < 2;
     document.getElementById('printTitle').textContent = title;
     document.getElementById('printView').showModal();
     const frame = document.getElementById('printFrame');
@@ -225,8 +226,9 @@ function showPrintView(title, sheets) {
 }
 
 function refreshPrintView() {
+    if (!printView) return;
     const doc = document.getElementById('printFrame').contentDocument;
-    layOut(doc, printView.sheets, document.getElementById('printTwoSided').checked);
+    layOut(doc, printView.build(), document.getElementById('printTwoSided').checked);
     // Fit the page to a narrow screen; printing is not affected
     const width = doc.querySelector('.page').offsetWidth + 24;
     doc.documentElement.style.zoom = '';
@@ -257,24 +259,27 @@ const LANGUAGE_NAMES = { hi: ' (Hindi)', mr: ' (Marathi)' };
 function printPaper(allSets) {
     const paper = activePaper();
     const sets = allSets ? paper.sets : [paper.sets[activeSetIndex]];
-    const words = wordsFor(paperLang);
     showPrintView(
         fileTitle(`${paper.name} - ${allSets ? 'All sets' : `Set ${sets[0].name}`}${LANGUAGE_NAMES[paperLang] || ''}`),
-        sets.map(s => paperSheet(
-            [words.examName, words.school(paper.school), `${paper.school} - ${s.name}`],
-            `${paper.school} - ${s.name}`,
-            s.questions.map(q => inLanguage(q, paperLang)),
-            words
-        ))
+        () => {
+            const words = wordsFor(paperLang);
+            return sets.map(s => paperSheet(
+                [words.examName, words.school(paper.school), `${paper.school} - ${s.name}`],
+                `${paper.school} - ${s.name}`,
+                s.questions.map(q => inLanguage(q, paperLang)),
+                words
+            ));
+        }
     );
 }
 
 /** The same key fits every language: the numbers and the order of options do not change. */
 function printAnswerKey() {
     const paper = activePaper();
-    const { examName, school } = wordsFor('en');
-    showPrintView(fileTitle(`${paper.name} - Answer key`),
-        [answerKeySheet([examName, school(paper.school), 'Answer Key', paper.name], `${paper.name} - Answer key`, paper.sets)]);
+    showPrintView(fileTitle(`${paper.name} - Answer key`), () => {
+        const { examName, school } = wordsFor('en');
+        return [answerKeySheet([examName, school(paper.school), 'Answer Key', paper.name], `${paper.name} - Answer key`, paper.sets)];
+    });
 }
 
 /** Questions from the Generate tab, with their answers on a last page of their own. */
@@ -283,10 +288,12 @@ function printGenerated() {
     if (!questions.length) return;
     const { concept, school } = questions[0];
     const title = conceptDisplayTitles[concept] || concept;
-    const words = wordsFor('en');
-    const heading = [words.examName, words.school(school)];
-    showPrintView(fileTitle(`${title} - ${questions.length} questions`), [
-        paperSheet([...heading, title], title, questions),
-        answerKeySheet([...heading, `${title}: Answer Key`], `${title} - Answer key`, [{ questions }])
-    ]);
+    showPrintView(fileTitle(`${title} - ${questions.length} questions`), () => {
+        const words = wordsFor('en');
+        const heading = [words.examName, words.school(school)];
+        return [
+            paperSheet([...heading, title], title, questions, words),
+            answerKeySheet([...heading, `${title}: Answer Key`], `${title} - Answer key`, [{ questions }])
+        ];
+    });
 }

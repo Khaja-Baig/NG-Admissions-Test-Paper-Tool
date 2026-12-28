@@ -204,6 +204,16 @@ test('another language keeps the same numbers and correct letter', () => {
     assert.strictEqual(en.correctLetter, xx.correctLetter);
     assert.deepStrictEqual(en.options.map(o => parseInt(o.text)), xx.options.map(o => parseInt(o.text)));
 });
+test('{name.text} is the same as {name}, in every language', () => {
+    const type = { ...sample, option: { en: '{value}', hi: '{value}', mr: '{value}' }, variables: { name: { pool: 'names' }, ...sample.variables },
+        contexts: [{ text: { en: '{name}|{name.text}', hi: '{name}|{name.text}', mr: '{name}|{name.text}' } }] };
+    const q = generate(type, { seed: 3 });
+    for (const lang of ['en', 'hi', 'mr']) {
+        const [a, b] = render(type, q, lang).text.split('|');
+        assert.ok(a && a === b, `${a} / ${b}`);
+    }
+});
+
 test('mistakes in a question type are reported', () => {
     assert.match(checkType({ ...sample, answer: 'speeed * hours' })[0], /speeed/);
     assert.match(checkType({ ...sample, conditions: ['1 == 2'] })[0], /limits are too tight/);

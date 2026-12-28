@@ -17,10 +17,13 @@
 
 const { db } = require('./firebase');
 const logger = require('./logger');
+const registry = require('../engine/registry');
+const { checkDraft } = require('../engine/author');
 
 // JSON fallback files
 const schoolConfigsJSON = require('../data/schoolConfigs.json');
 const displayConfigJSON = require('../data/displayConfig.json');
+const translationsJSON = require('../data/translations.json');
 
 // ── In-memory cache ─────────────────────────────────────────────────────────
 
@@ -49,7 +52,45 @@ function conceptOrderOf(data) {
     return Object.keys(data.concepts).sort((a, b) => rank(a) - rank(b));
 }
 
-// ── Load from Firestore ─────────────────────────────────────────────────────
+// ── Question types added in the Admin tab ───────────────────────────────────
+
+// Kept as JSON text: Firestore has no lists inside lists and does not keep key order
+async function loadAddedTypes() {
+    const types = [];
+    (await db.collection('questionTypes').get()).forEach(doc => {
+        try {
+            const type = JSON.parse(doc.data().json);
+            const problems = checkDraft(type);
+            if (problems.length) throw new Error(problems[0]);
+            types.push(type);
+        } catch (err) {
+            logger.error('Question type %s is not usable: %s', doc.id, err.message);
+        }
+    });
+    registry.setAdded(types);
+}
+
+async function saveQuestionType(type, approvedBy) {
+    if (!db) throw new Error('Firestore not available');
+    await db.collection('questionTypes').doc(type.id).set({
+        json: JSON.stringify(type), concept: type.concept, approvedBy: approvedBy || '', createdAt: new Date().toISOString()
+    });
+    registry.setAdded([...registry.listAdded(), type]);
+    logger.info('Question type saved: %s', type.id);
+}
+
+async function deleteQuestionType(id) {
+    if (!db) throw new Error('Firestore not available');
+    await db.collection('questionTypes').doc(id).delete();
+    registry.setAdded(registry.listAdded().filter(t => t.id !== id));
+    logger.info('Question type deleted: %s', id);
+}
+
+/** { concept: value } from the concepts that came with an added type. */
+const fromAdded = read => Object.fromEntries(
+    registry.listAdded().filter(t => t.conceptInfo).map(t => [t.concept, read(t.conceptInfo)]));
+
+// ── Load from Firestore ──────────────────────────────────────────────────────
 
 async function loadFromFirestore() {
     if (!db) return false;
@@ -89,6 +130,8 @@ async function loadFromFirestore() {
                 }
             }
         });
+
+        await loadAddedTypes();
 
         // Load display config
         const displayDoc = await db.collection('displayConfig').doc('main').get();
@@ -193,9 +236,16 @@ function getSchoolRuleMap() { return cache.schoolRuleMap; }
 function getSchoolLabels() { return cache.schoolLabels; }
 function getSchoolFullNames() { return cache.schoolFullNames; }
 function getConceptDisplayLabels() { return cache.conceptDisplayLabels; }
-function getConceptExplanations() { return cache.conceptExplanations; }
+function getConceptExplanations() { return { ...fromAdded(i => i.explanation.en), ...cache.conceptExplanations }; }
 // A concept without a title of its own shows its label
-function getConceptDisplayTitles() { return { ...cache.conceptDisplayLabels, ...cache.conceptDisplayTitles }; }
+function getConceptDisplayTitles() { return { ...fromAdded(i => i.title.en), ...cache.conceptDisplayLabels, ...cache.conceptDisplayTitles }; }
+
+/** Hindi and Marathi for everything on a paper besides its questions. */
+function getTranslations() {
+    return Object.fromEntries(Object.entries(translationsJSON).map(([lang, t]) => [lang, {
+        ...t, concepts: { ...fromAdded(i => ({ title: i.title[lang], explanation: i.explanation[lang] })), ...t.concepts }
+    }]));
+}
 
 function listSchools() {
     return Object.keys(cache.schoolRuleMap);
@@ -362,10 +412,13 @@ module.exports = {
     getConceptDisplayLabels,
     getConceptExplanations,
     getConceptDisplayTitles,
+    getTranslations,
 
     // Write helpers (async, Firestore)
     saveSchool,
     deleteSchool,
     saveDisplayConfig,
-    saveConceptLabels
+    saveConceptLabels,
+    saveQuestionType,
+    deleteQuestionType
 };

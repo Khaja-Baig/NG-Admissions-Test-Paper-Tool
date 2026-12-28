@@ -169,6 +169,8 @@ function createPaper(empty) {
         nameInput.value = '';
         selectPaper(paper.id);
         await savePaper(paper);
+        // On a phone the paper is below the form
+        if (innerWidth <= 900) document.getElementById('activePaperPanel').scrollIntoView();
     });
 }
 
@@ -233,12 +235,12 @@ function addSelectedToPaper() {
     const picked = [...document.querySelectorAll('#output .question-checkbox:checked')]
         .map(cb => window.generatedQuestionsRaw[parseInt(cb.dataset.index, 10)]);
     if (!paper || !picked.length) {
-        alert(paper ? 'Select at least one question.' : 'Create or select a paper first.');
+        adminToast(paper ? 'Select at least one question.' : 'Make or open a paper first.', 'error');
         return;
     }
     const school = document.getElementById('school').value;
     if (school !== paper.school) {
-        alert(`These are ${school} questions, but "${paper.name}" is a ${paper.school} paper.`);
+        adminToast(`These are ${school} questions, but "${paper.name}" is a ${paper.school} paper.`, 'error');
         return;
     }
 
@@ -255,7 +257,7 @@ function addSelectedToPaper() {
         await savePaper(paper);
     }).then(() => {
         const problem = document.getElementById('paperMessage');
-        alert(problem.hidden ? `${picked.length} added to "${paper.name}".` : problem.textContent);
+        adminToast(problem.hidden ? `${picked.length} added to "${paper.name}".` : problem.textContent, problem.hidden ? 'success' : 'error');
     });
 }
 
@@ -296,16 +298,16 @@ function renderPaperList() {
         <div class="paper-chip ${p.id === activePaperId ? 'active' : ''}">
             <button class="paper-open" onclick="selectPaper('${p.id}')">
                 ${escapeHtml(p.name)}
-                <small>${new Date(p.createdAt).toLocaleDateString()} · ${p.sets.length} ${p.sets.length === 1 ? 'set' : 'sets'}</small>
+                <small>${p.school} · ${new Date(p.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })} · ${p.sets.length} ${p.sets.length === 1 ? 'set' : 'sets'}</small>
             </button>
             <button class="delete-paper" aria-label="Delete ${escapeHtml(p.name)}" onclick="deletePaper('${p.id}')">×</button>
-        </div>`).join('') || '<span class="paper-hint">No papers yet.</span>';
+        </div>`).join('') || '<p class="hint">No papers yet.</p>';
 }
 
 function renderActivePaper() {
     const paper = activePaper();
-    document.getElementById('noPaperPlaceholder').style.display = paper ? 'none' : '';
-    document.getElementById('activePaperContents').style.display = paper ? '' : 'none';
+    document.getElementById('noPaperPlaceholder').hidden = Boolean(paper);
+    document.getElementById('activePaperContents').hidden = !paper;
     if (!paper) return;
 
     const set = paper.sets[activeSetIndex];
@@ -330,38 +332,31 @@ function renderActivePaper() {
                 ${have(concept) === count ? count : `${have(concept)} of ${count}`}</span>`).join('');
 
     // Questions
-    const showAnswers = document.getElementById('paperShowAnswers').checked;
+    const showAnswer = document.getElementById('paperShowAnswers').checked;
     let lastConcept = null;
     document.getElementById('paperQuestionsContainer').innerHTML = set.questions.map((original, i) => {
         const q = inLanguage(original, paperLang);
         const heading = q.concept === lastConcept ? '' : `<div class="paper-concept-title">${escapeHtml(conceptTitle(q.concept))}</div>`;
         lastConcept = q.concept;
-        return `${heading}
-            <div class="paper-question-item">
-                <div class="pq-content">
-                    <strong>Q${i + 1}.</strong> ${escapeHtml(q.question).replace(/\n/g, '<br>')}
-                    <div class="pq-options">${q.displayOptions.map(o =>
-                        `<span class="${showAnswers && o.letter === q.correctLetter ? 'correct' : ''}">${o.letter}) ${escapeHtml(o.text)}</span>`).join('')}</div>
-                    <div class="pq-meta">${escapeHtml(q.difficulty)}</div>
-                </div>
-                <div class="pq-actions">
-                    <button onclick="changeQuestion(${i})" title="New names and numbers, only in this set">Change</button>
-                    <button class="danger" onclick="removeQuestion(${i})" title="Remove from every set">Remove</button>
-                </div>
-            </div>`;
-    }).join('') || `<div class="no-paper-placeholder"><p>This paper is empty. In "Generate Questions", select the questions you want and press "Add to Paper".</p></div>`;
+        return heading + questionHtml(q, i + 1, {
+            showAnswer,
+            after: `<div class="pq-actions">
+                <span class="level">${escapeHtml(q.difficulty)}</span>
+                <button class="small" onclick="changeQuestion(${i})" title="New names and numbers, only in this set">Change</button>
+                <button class="small danger" onclick="removeQuestion(${i})" title="Remove from every set">Remove</button>
+            </div>`
+        });
+    }).join('') || '<div class="empty"><h2>This paper is empty</h2><p>Open "Questions", make some, select the ones you want and press "Add to paper".</p></div>';
 
-    document.getElementById('paperDownloadBar').style.display = set.questions.length ? '' : 'none';
+    document.getElementById('paperDownloadBar').hidden = !set.questions.length;
     document.getElementById('printSetBtn').textContent = `Print Set ${set.name}`;
     document.getElementById('printAllBtn').hidden = paper.sets.length < 2;
 }
 
-/** The "Add to Paper" bar in the Generate tab. */
+/** The "Add to paper" bar in the Questions tab. */
 function updateActivePaperLabel() {
     const paper = activePaper();
     document.getElementById('activePaperLabel').textContent = paper ? paper.name : 'None';
     const canAdd = Boolean(paper && window.generatedQuestionsRaw && window.generatedQuestionsRaw.length);
-    document.getElementById('addToPaperBar').classList.toggle('visible', canAdd);
-    document.getElementById('selectAllRow').classList.toggle('visible', canAdd);
-    document.getElementById('output').classList.toggle('can-select', canAdd);
+    document.getElementById('addToPaperBar').hidden = !canAdd;
 }

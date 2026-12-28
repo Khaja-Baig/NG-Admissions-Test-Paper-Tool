@@ -225,6 +225,61 @@ async function run() {
 
     // Summary
     console.log('\n' + '═'.repeat(45));
+    // Question types made with Claude (needs tests/fakeClaude.js, see "npm run start:fake")
+    const DRAFTS = '/api/admin/question-types/drafts';
+    const finished = async job => {
+        for (;;) {
+            const view = (await req('GET', `${DRAFTS}/${job}`)).body;
+            if (view.status !== 'working') return view;
+            await new Promise(done => setTimeout(done, 100));
+        }
+    };
+    r = await req('POST', DRAFTS, { request: 'Share sweets', concept: 'Sharing' }, 'bad');
+    t('making a type needs a login', r.status === 401);
+    r = await req('POST', DRAFTS, { request: '', concept: 'Sharing' });
+    t('a type needs a description', r.status === 400);
+    r = await req('POST', DRAFTS, { request: 'x', concept: '<b>' });
+    t('a concept needs a plain name', r.status === 400);
+    r = await req('POST', DRAFTS, { request: 'x', from: 'nothing' });
+    t('an unknown draft cannot be changed', r.status === 409);
+    r = await req('POST', DRAFTS, { request: 'impossible', concept: 'Sharing' });
+    let view = await finished(r.body.job);
+    t('a failed job says why', view.status === 'failed' && view.error.includes('picture'));
+
+    r = await req('POST', DRAFTS, { request: 'Share sweets', concept: ' Sharing ' });
+    t('a job starts', r.status === 202 && r.body.job);
+    const { job } = r.body;
+    view = await finished(job);
+    t('a draft has examples in three languages', view.status === 'done' && view.examples.length === 4 && view.examples.every(e => e.en && e.hi && e.mr));
+    r = await req('GET', '/api/rules');
+    t('a draft is not used before approval', !r.body.rules.some(x => x.concept === 'sharing'));
+    r = await req('POST', DRAFTS, { request: 'Use mangoes', from: job });
+    view = await finished(r.body.job);
+    t('a draft can be changed', view.status === 'done' && view.type.concept === 'sharing');
+    const [first, second] = await Promise.all([1, 2].map(() => req('POST', `${DRAFTS}/${job}/approve`)));
+    t('approved once, also after a double click', [first.status, second.status].filter(x => x === 200).length === 1);
+    const typeId = (first.status === 200 ? first : second).body.id;
+    r = await req('GET', '/api/rules');
+    t('an approved type is listed', r.body.rules.some(x => x.id === typeId && x.added));
+    await req('POST', '/api/admin/refresh');
+    r = await req('GET', '/api/display-config');
+    t('still there after a reload, with its titles', r.body.conceptDisplayTitles.sharing === 'Sharing'
+        && r.body.translations.hi.concepts.sharing.title === 'बाँटना' && r.body.conceptExplanations.sharing.length === 1);
+
+    r = await req('PUT', '/api/admin/schools/AITEST', { label: 'AI test', concepts: { sharing: { displayLabel: 'Sharing', slots: [{ difficulty: 'easy', count: 3 }] } } });
+    t('it can be used in a blueprint', r.status === 200);
+    r = await req('POST', '/api/papers/generate', { school: 'AITEST', sets: 2 });
+    t('it makes papers', r.status === 200 && r.body.sets[1].questions.length === 3);
+    r = await req('POST', '/api/papers/translate', { lang: 'mr', questions: r.body.sets[1].questions.map(q => ({ concept: q.concept, source: q.source })) });
+    t('and they can be translated', r.status === 200 && r.body.questions[0].question.includes('लाडू'));
+    r = await req('DELETE', `/api/admin/question-types/${typeId}`);
+    t('a type that a blueprint needs cannot be deleted', r.status === 409 && r.body.error.includes('AITEST'));
+    await req('DELETE', '/api/admin/schools/AITEST');
+    r = await req('DELETE', `/api/admin/question-types/${typeId}`);
+    t('then it can be deleted', r.status === 200);
+    r = await req('DELETE', '/api/admin/question-types/linear_two_items');
+    t('built-in types cannot be deleted', r.status === 404);
+
     console.log(`Admin CRUD: ${ok}/${ok + fail} passed`);
     if (fail > 0) {
         console.log('❌ Some tests failed!');
