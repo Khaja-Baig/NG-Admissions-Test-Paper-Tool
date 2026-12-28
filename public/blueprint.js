@@ -231,8 +231,7 @@ async function showSetup(section, id) {
     if (section === 'school') openSchool(id);
     if (section === 'questions') renderTypes();
     try {
-        const { database, ai } = await askServer('/api/health');
-        aiReady = ai;
+        const { database } = await askServer('/api/health');
         showPageMessage(database ? '' : 'The database cannot be reached, so changes in Setup cannot be saved now.');
     } catch {
         showPageMessage(navigator.onLine ? 'The server cannot be reached, so changes in Setup cannot be saved now.' : '');

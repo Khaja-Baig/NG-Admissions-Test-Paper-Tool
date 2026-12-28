@@ -4,7 +4,9 @@
 //   PUT          /concepts/:concept           { title, explanation: [line] }
 //   POST         /patterns/find               the logic of a number pattern, without AI
 //   POST         /patterns                    a draft from a logic
-//   POST         /question-types/drafts       a draft made by Claude
+//   GET          /ai                          may this login use the paid key
+//   POST         /ai/check                    try a person's own key: { key, company?, model? }
+//   POST         /question-types/drafts       a draft made by AI
 //   GET          /question-types/drafts/:job  how it is going, or its examples
 //   POST         /question-types/drafts/:job/approve
 //   DELETE       /question-types/:id
@@ -13,7 +15,7 @@ const express = require('express');
 const rateLimit = require('express-rate-limit');
 const store = require('./store');
 const typeJobs = require('./typeJobs');
-const claude = require('./claude');
+const ai = require('./ai');
 const { needsLogin } = require('./auth');
 const { refuse, isObject } = require('../engine/api');
 const { checkBlueprint } = require('../engine/papers');
@@ -106,7 +108,23 @@ router.post('/patterns', (req, res) => {
     }
 });
 
-// Each question type made with Claude costs money
+// ---- AI ----
+
+/** Runs something from ai.js; its errors are written for the screen. */
+async function withAi(action, status) {
+    try {
+        return await action();
+    } catch (err) {
+        throw err.fromAi ? Object.assign(err, { status }) : err;
+    }
+}
+
+router.get('/ai', (req, res) => res.json({ paid: ai.mayUsePaid(req.user) }));
+
+router.post('/ai/check', async (req, res) => {
+    res.json(await withAi(() => ai.check(req.body || {}), 422));
+});
+
 const aiLimiter = rateLimit({
     windowMs: 60 * 60 * 1000,
     max: Number(process.env.RATE_LIMIT_AI_MAX) || 30,
@@ -115,17 +133,19 @@ const aiLimiter = rateLimit({
     message: { error: 'Many question types were made in the last hour. Try again later.' }
 });
 
-/** Body: { request, concept, name?, logic?, rightAnswer? }, or { request, from } to change a draft. */
-router.post('/question-types/drafts', aiLimiter, (req, res) => {
+/** Body: { ai?, request, concept, name?, logic?, rightAnswer? }, or { ai?, request, from } to change a draft. */
+router.post('/question-types/drafts', aiLimiter, async (req, res) => {
     const { request, concept, name, from, logic = '', rightAnswer = '' } = req.body || {};
-    if (!claude.isReady()) refuse('This needs a Claude API key on the server (ANTHROPIC_API_KEY and CLAUDE_MODEL).', 503);
+    const own = (req.body || {}).ai;
+    if (!own && !ai.mayUsePaid(req.user)) refuse('Add your AI key first.', 422);
     if (!isText(request, 4000)) refuse('Describe the question, or paste a sample, in up to 4000 letters.');
     if (typeof logic !== 'string' || logic.length > 2000 || typeof rightAnswer !== 'string' || rightAnswer.length > 100) {
         refuse('Keep the logic under 2000 letters and the answer under 100.');
     }
     const about = from ? {} : { ...readConcept(concept), name: readName(name) };
+    const ask = await withAi(() => ai.connect(own || ai.paidKey()), 422);
     try {
-        res.status(202).json({ job: typeJobs.start({ ...about, request: request.trim(), from, logic: logic.trim(), rightAnswer: rightAnswer.trim() }) });
+        res.status(202).json({ job: typeJobs.start({ ...about, request: request.trim(), from, logic: logic.trim(), rightAnswer: rightAnswer.trim() }, ask) });
     } catch (err) {
         refuse(err.message, 409);
     }

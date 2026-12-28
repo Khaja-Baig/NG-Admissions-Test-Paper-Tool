@@ -2,10 +2,9 @@
 // MAKING A QUESTION TYPE (a dialog, from a blueprint)
 // ============================================================================
 // A new concept with its first question, or a new type in a concept. Numbers such as
-// 2, 5, 11, 23 need no AI: the tool finds their logic. For the rest, Claude writes the
+// 2, 5, 11, 23 need no AI: the tool finds their logic. For the rest, AI writes the
 // type and the server checks it. A person approves each one.
 
-let aiReady = false;
 let aiJob = null;        // id of the draft on screen
 let aiView = null;       // what the server said about it
 let aiLang = 'en';
@@ -60,9 +59,9 @@ function makerError(text) {
 /** Without a pattern logic on screen, the question goes to the AI. */
 function showParts() {
     const pattern = !field('patternDetails').hidden;
-    field('aiParts').hidden = pattern || !aiReady;
-    field('aiMissing').hidden = pattern || aiReady;
-    field('makerGo').disabled = !pattern && !aiReady;
+    field('aiParts').hidden = pattern || !aiReady();
+    aiNote(!pattern || Boolean(aiView && !aiView.own));
+    field('makerGo').disabled = !pattern && !aiReady();
     field('patternManual').hidden = pattern || making.concept !== 'number patterns';
 }
 
@@ -128,7 +127,7 @@ async function findPattern() {
         field('patternDetails').hidden = true;
         showParts();
         field('patternFound').innerHTML = `<p class="message">I could not find a logic in these numbers. ${terms.length < 6
-            ? 'Add one or two more numbers' : 'Check the numbers'}${aiReady ? ', or write the logic in words below' : ''}.</p>`;
+            ? 'Add one or two more numbers' : 'Check the numbers'}${aiReady() ? ', or write the logic in words below' : ''}.</p>`;
         return;
     }
     const clear = new Set(foundLogic.map(f => f.next)).size === 1;
@@ -223,7 +222,7 @@ async function makePattern() {
     }
 }
 
-// ---- Making one with Claude ----
+// ---- Making one with AI ----
 
 function aiCreate() {
     const value = id => field(id).value.trim();
@@ -249,7 +248,7 @@ async function aiRun(body) {
     say('Starting');
     showMaker('progress');
     try {
-        const { job } = await adminJson('/api/admin/question-types/drafts', { method: 'POST', body: JSON.stringify(body) });
+        const { job } = await adminJson('/api/admin/question-types/drafts', { method: 'POST', body: JSON.stringify({ ...body, ai: aiForRequest() }) });
         let view;
         let misses = 0;
         do {
@@ -264,13 +263,15 @@ async function aiRun(body) {
             if (stopped()) return;
             if (view) say(view.step || 'Working');
         } while (!view || view.status === 'working');
-        if (view.status === 'failed') throw new Error(view.error);
+        if (view.status === 'failed') throw Object.assign(new Error(view.error), { kind: view.kind });
+        noteAiResult();
         aiJob = job;
         aiView = view;
     } catch (e) {
         if (stopped()) return;
         // Back to where the person was, with everything they wrote
-        makerError(e.message);
+        noteAiResult(e);
+        makerError(aiTrouble() === e.message ? '' : e.message); // the note above already says it
         if (aiView) {
             renderDraft();
             field('aiChangeText').value = body.request;

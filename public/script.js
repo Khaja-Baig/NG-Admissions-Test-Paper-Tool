@@ -42,7 +42,7 @@ async function askServer(path, options) {
         throw new Error(NO_CONNECTION);
     }
     const data = await res.json().catch(() => ({})); // a page of the host, while the server starts
-    if (!res.ok) throw Object.assign(new Error(data.error || 'Something went wrong. Try again.'), { status: res.status });
+    if (!res.ok) throw Object.assign(new Error(data.error || 'Something went wrong. Try again.'), { status: res.status, kind: data.kind });
     return data;
 }
 
@@ -201,6 +201,9 @@ if (typeof firebase !== 'undefined') {
         document.getElementById('loginForm').hidden = Boolean(user);
         document.getElementById('adminDashboard').hidden = !user;
         document.getElementById('adminUserInfo').textContent = user ? user.email : '';
+        // The login can be known before the last script of the page is there
+        if (document.readyState === 'loading') await new Promise(done => addEventListener('DOMContentLoaded', done, { once: true }));
+        if (user) loadAiKey(); else aiKey = null;
     });
 }
 

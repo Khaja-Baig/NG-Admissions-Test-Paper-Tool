@@ -7,7 +7,8 @@
 //
 // One PDF is one set in one language, or the answer key of all sets.
 // A sheet is a list of blocks (HTML strings). A block is never split over two
-// pages, and a block with "keep" stays on the same page as the next one.
+// pages. The blocks of one "section" (a concept with its explanation and questions) stay
+// together on a page: a section that does not fit on the rest of a page starts a new one.
 
 const PRINT_CSS = `
 @page { size: A4; margin: 0; }
@@ -48,6 +49,8 @@ body {
 .rule { border-top: 0.4mm solid #000; padding-top: 5mm; }
 .block:first-child.rule { border-top: 0; padding-top: 0; }
 .section p { min-height: 2.5mm; white-space: pre-wrap; }
+.in-sections .q { padding-bottom: calc(5mm + var(--room, 0mm)); }
+.compact .in-sections .q { padding-bottom: calc(3.6mm + var(--room, 0mm)); }
 .q { display: grid; grid-template-columns: 12mm minmax(0, 1fr); }
 .q .text { white-space: pre-line; }
 .options { grid-column: 2; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.5mm 4mm; margin-top: 2.5mm; }
@@ -110,21 +113,23 @@ function paperSheet(heading, footer, questions, words) {
             html: `<h2>${printable(words.sheet.instructions)}</h2><ul>${words.sheet.rules.map(r => `<li>${printable(r)}</li>`).join('')}</ul>`
         }
     ];
+    let section = 0;
     questions.forEach((q, i) => {
         const block = questionBlock(q, i + 1);
         if (!i || questions[i - 1].concept !== q.concept) {
+            section++;
             const explanation = words.explanation(q.concept);
             // As in the reference papers, a section with nothing to explain has no title
             if (explanation.length) {
                 blocks.push({
-                    className: 'section rule', keep: true,
+                    className: 'section rule', section, keep: true,
                     html: `<h2>${printable(words.title(q.concept))}</h2>${explanation.map(p => `<p>${printable(p)}</p>`).join('')}`
                 });
             } else {
                 block.className += ' rule';
             }
         }
-        blocks.push(block);
+        blocks.push({ ...block, section });
     });
     return { blocks, footer, pageText: words.sheet.page };
 }
@@ -172,44 +177,102 @@ function fitOptions(el) {
     }
 }
 
-/** Uses slightly tighter spacing when that saves paper.
+/** Uses slightly tighter spacing when that keeps a section together or saves paper.
  * @returns {number} pages */
 function layOut(doc, sheet) {
-    const pagesWith = compact => {
+    const pagesWith = (compact, share) => {
         doc.body.className = compact ? 'compact' : '';
-        return fillPages(doc, sheet);
+        return fillPages(doc, sheet, share);
     };
-    const normal = pagesWith(false);
-    const tight = pagesWith(true);
-    return tight < normal ? tight : pagesWith(false);
+    const normal = pagesWith(false, 1);
+    const tight = pagesWith(true, 1);
+    const compact = tight.divided < normal.divided || (tight.divided === normal.divided && tight.pages < normal.pages);
+    const best = compact ? tight : normal;
+    // On as many pages, but not one page packed and the next one nearly empty
+    [0.6, 0.7, 0.8, 0.9, 1].some(share => {
+        const now = pagesWith(compact, share);
+        return now.pages === best.pages && now.divided === best.divided;
+    });
+    giveRoom(doc);
+    return best.pages;
 }
 
-/** @returns {number} pages */
-function fillPages(doc, { blocks, footer, pageText }) {
+/** Spreads what is left on the pages between the questions, the same everywhere. */
+function giveRoom(doc) {
+    const MOST = 9; // mm after each question
+    const rooms = [...doc.querySelectorAll('.page.in-sections')].filter(page => page.querySelector('.q')).map(page => {
+        const body = page.firstChild;
+        const left = body.getBoundingClientRect().bottom - body.lastElementChild.lastElementChild.getBoundingClientRect().bottom;
+        const mm = page.getBoundingClientRect().width / 210;
+        return (left / mm - 1) / page.querySelectorAll('.q').length;
+    });
+    doc.body.style.setProperty('--room', `${Math.max(0, Math.min(MOST, ...rooms)).toFixed(2)}mm`);
+}
+
+/**
+ * @param {number} share  a section may join another one on a page up to this part of the page
+ * @returns {{ pages: number, divided: number }} divided: sections longer than a page
+ */
+function fillPages(doc, { blocks, footer, pageText }, share) {
     doc.body.innerHTML = '';
+    doc.body.style.removeProperty('--room');
+    const inSections = blocks.some(b => b.section);
     const pages = [];
     const addPage = () => {
         const page = doc.createElement('div');
-        page.className = 'page';
+        page.className = inSections ? 'page in-sections' : 'page';
         page.innerHTML = '<div class="body"></div>';
         doc.body.append(page);
         pages.push(page);
         return page.firstChild;
     };
     let body = addPage();
-    let kept = []; // blocks at the end of the page that must stay with the next one
-    for (const { html, className = '', keep } of blocks) {
-        const el = doc.createElement('div');
-        el.className = `block ${className}`;
-        el.innerHTML = html;
-        body.append(el);
-        fitOptions(el);
-        const bottom = el.lastElementChild.getBoundingClientRect().bottom;
-        if (bottom > body.getBoundingClientRect().bottom && body.children.length > kept.length + 1) {
-            body = addPage();
-            body.append(...kept, el);
+    let divided = 0;
+    const isFull = (part = 1) => {
+        const { top, height } = body.getBoundingClientRect();
+        return body.lastElementChild.lastElementChild.getBoundingClientRect().bottom > top + height * part;
+    };
+
+    /** Block after block, for what may be divided. */
+    const flow = part => {
+        let kept = []; // blocks at the end of the page that must stay with the next one
+        for (const { el, keep } of part) {
+            body.append(el);
+            if (isFull() && body.children.length > kept.length + 1) {
+                body = addPage();
+                body.append(...kept, el);
+            }
+            kept = keep ? [...kept, el] : [];
         }
-        kept = keep ? [...kept, el] : [];
+    };
+
+    for (let i = 0; i < blocks.length;) {
+        const { section } = blocks[i];
+        const part = [];
+        for (; i < blocks.length && blocks[i].section === section; i++) {
+            const el = doc.createElement('div');
+            el.className = `block ${blocks[i].className || ''}`;
+            el.innerHTML = blocks[i].html;
+            body.append(el);
+            fitOptions(el);
+            part.push({ el, keep: blocks[i].keep });
+        }
+        if (!isFull(section > 1 && part.length < body.children.length ? share : 1)) continue;
+        const start = body;
+        part.forEach(({ el }) => el.remove());
+        if (section === undefined) { flow(part); continue; }
+
+        if (body.children.length) body = addPage();
+        body.append(...part.map(p => p.el));
+        if (!isFull()) continue;
+        // Longer than a page: it has to be divided, between two questions
+        divided++;
+        part.forEach(({ el }) => el.remove());
+        if (section === 1 && start !== body) { // under the heading of the paper
+            pages.pop().remove();
+            body = start;
+        }
+        flow(part);
     }
     pages.forEach((page, i) => {
         const foot = doc.createElement('div');
@@ -217,7 +280,7 @@ function fillPages(doc, { blocks, footer, pageText }) {
         foot.innerHTML = `<span>${printable(footer)}</span><span>${pageText.replace('{page}', i + 1).replace('{pages}', pages.length)}</span>`;
         page.append(foot);
     });
-    return pages.length;
+    return { pages: pages.length, divided };
 }
 
 // ---- The heading, kept in this browser ----

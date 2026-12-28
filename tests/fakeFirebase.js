@@ -1,6 +1,7 @@
 // Stands in for Firebase so the admin tests run without a real project:
 //   node -r ./tests/fakeFirebase.js server/index.js
 // Data lives in memory, and any login token except "bad" is accepted.
+// The login "test" is the owner of the paid AI key; see fakeAI.js.
 
 const path = require('path');
 const schools = require('../data/schools.json');
@@ -41,7 +42,7 @@ const admin = {
     auth: () => ({
         verifyIdToken: async token => {
             if (token === 'bad') throw new Error('bad token');
-            return { uid: 'test' };
+            return { uid: token, email: token === 'test' ? 'owner@example.org' : `${token}@example.org` };
         }
     })
 };

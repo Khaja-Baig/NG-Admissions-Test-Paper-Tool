@@ -1,9 +1,8 @@
-// Question types being made with Claude. It takes a minute or more, so the browser
+// Question types being made with AI. It takes a minute or more, so the browser
 // starts a job and asks how it is going. A draft stays here, on the server, until a
 // person approves it: the browser never sends a question type to save.
 
 const { randomUUID } = require('crypto');
-const claude = require('./claude');
 const logger = require('./logger');
 const { createType, createPattern, examplesOf } = require('../engine/author');
 
@@ -15,8 +14,11 @@ function clearOld() {
     for (const [id, job] of jobs) if (Date.now() - job.startedAt > KEEP_MS) jobs.delete(id);
 }
 
-/** @param {string} [from]  id of the job whose draft should change */
-function start({ request, concept, isNewConcept, from, name, logic, rightAnswer }) {
+/**
+ * @param {string} [from]  id of the job whose draft should change
+ * @param {Function} ask   from ai.js, with the key to use
+ */
+function start({ request, concept, isNewConcept, from, name, logic, rightAnswer }, ask) {
     clearOld();
     if ([...jobs.values()].filter(j => j.status === 'working').length >= MAX_RUNNING) {
         throw new Error('Other question types are being made right now. Try again in a minute.');
@@ -31,14 +33,14 @@ function start({ request, concept, isNewConcept, from, name, logic, rightAnswer 
     const job = { input, status: 'working', step: 'Starting', startedAt: Date.now() };
     jobs.set(id, job);
 
-    createType(input, claude.ask, step => { job.step = step; })
+    createType(input, ask, step => { job.step = step; })
         .then(draft => {
             if (input.name) draft.type.name = input.name;
             Object.assign(job, { status: 'done', draft });
         })
         .catch(err => {
             logger.warn('Question type not made: %s', err.message);
-            Object.assign(job, { status: 'failed', error: err.message });
+            Object.assign(job, { status: 'failed', error: err.message, kind: err.kind });
         });
     return id;
 }
@@ -56,8 +58,8 @@ function startOwn(input) {
 function view(id) {
     const job = jobs.get(id);
     if (!job) return null;
-    const { status, step, error, draft } = job;
-    if (!draft) return { status, step, error };
+    const { status, step, error, kind, draft } = job;
+    if (!draft) return { status, step, error, kind };
     const { type, notes, solved, drafts, own } = draft;
     return {
         status, notes, solved, drafts, own,

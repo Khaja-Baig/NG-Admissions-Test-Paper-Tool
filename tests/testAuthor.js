@@ -5,7 +5,7 @@ const assert = require('assert');
 const { createType, createPattern, checkDraft, examplesOf, writerPrompt } = require('../engine/author');
 const { findLogic, listLogics, makeType, termsOf } = require('../engine/patterns');
 const { listTypes } = require('../engine/registry');
-const { sharing, solve } = require('./fakeClaude');
+const { sharing, solve } = require('./fakeAI');
 
 const copy = v => JSON.parse(JSON.stringify(v));
 const JOB = { request: 'Share sweets equally', concept: 'sharing', isNewConcept: true };
@@ -124,9 +124,9 @@ const REFUSED_BY_PROGRAM = {
         await assert.rejects(createType(JOB, ask), /It needs a picture/);
         assert.strictEqual(calls.length, 1);
     });
-    await test('trouble with the Claude account stops at once', async () => {
+    await test('trouble with the AI account stops at once', async () => {
         let calls = 0;
-        const ask = async () => { calls++; throw Object.assign(new Error('no credit'), { fromClaude: true }); };
+        const ask = async () => { calls++; throw Object.assign(new Error('no credit'), { fromAi: true }); };
         await assert.rejects(createType(JOB, ask), /no credit/);
         assert.strictEqual(calls, 1);
     });

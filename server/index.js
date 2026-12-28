@@ -1,7 +1,7 @@
 // The server.   Start: npm start
 //
 //   /app.html                          the tool, from public/
-//   GET  /api/health                   is it running, is the database there, is AI there
+//   GET  /api/health                   is it running, is the database there
 //   GET  /api/data                     schools, blueprints, concepts and question types
 //   POST /api/papers/<action>          generate, variation, mix, check, translate
 //   POST /api/types/<id>/<action>      generate, try, stress     (both: engine/api.js)
@@ -16,7 +16,6 @@ const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
 const logger = require('./logger');
 const store = require('./store');
-const claude = require('./claude');
 const { answer, refuse } = require('../engine/api');
 const { build } = require('./engineForBrowser');
 
@@ -53,7 +52,7 @@ app.get('/engine.js', (req, res) => res.type('js').send(engineScript));
 // ---- Its questions to the server ----
 
 app.get('/api/health', (req, res) => {
-    res.json({ status: 'ok', database: store.getSource() === 'firestore', ai: claude.isReady() });
+    res.json({ status: 'ok', database: store.getSource() === 'firestore' });
 });
 
 app.get('/api/data', (req, res) => res.json(store.everything()));
@@ -69,7 +68,7 @@ app.use('/api', () => refuse('There is nothing here', 404));
 app.use((err, req, res, next) => { // eslint-disable-line no-unused-vars
     const status = err.status || 500;
     if (status >= 500) logger.error('%s %s: %s', req.method, req.path, err.stack);
-    res.status(status).json({ error: status === 500 && !err.message.startsWith('Not saved') ? 'Something went wrong on the server.' : err.message });
+    res.status(status).json({ kind: err.kind, error: status === 500 && !err.message.startsWith('Not saved') ? 'Something went wrong on the server.' : err.message });
 });
 
 store.load().then(() => app.listen(PORT, '0.0.0.0', () => logger.info('The tool is at http://localhost:%d/app.html', PORT)));

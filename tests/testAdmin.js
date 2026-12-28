@@ -11,7 +11,7 @@ run('Setup', async t => {
 
     // ---- Login ----
     for (const [method, path] of [['PUT', '/schools/SOP'], ['DELETE', '/schools/SOP'], ['PUT', '/concepts/percentages'], ['POST', '/patterns/find'], ['POST', '/patterns'],
-        ['POST', '/question-types/drafts'], ['GET', '/question-types/drafts/x'], ['POST', '/question-types/drafts/x/approve'], ['DELETE', '/question-types/x']]) {
+        ['GET', '/ai'], ['POST', '/ai/check'], ['POST', '/question-types/drafts'], ['GET', '/question-types/drafts/x'], ['POST', '/question-types/drafts/x/approve'], ['DELETE', '/question-types/x']]) {
         for (const token of ['bad', '']) t(`${method} ${path} needs a login`, (await as(method, path, method === 'GET' ? undefined : {}, token)).status === 401);
     }
 
@@ -54,7 +54,7 @@ run('Setup', async t => {
     }
     t('an unknown concept → 404', (await as('PUT', '/concepts/history', { title: 'x', explanation: [] })).status === 404);
 
-    // ---- Question types made with Claude (tests/fakeClaude.js) ----
+    // ---- Question types made with AI (tests/fakeAI.js) ----
     const DRAFTS = '/question-types/drafts';
     const finished = async job => {
         for (;;) {
@@ -71,6 +71,25 @@ run('Setup', async t => {
     r = await as('POST', DRAFTS, { request: 'impossible', concept: 'Sharing' });
     let view = await finished(r.body.job);
     t('a failed job says why', view.status === 'failed' && view.error.includes('picture'));
+
+    // The paid key on the server is only for its owner; the others bring their own
+    t('the owner may use the paid key', (await as('GET', '/ai')).body.paid === true);
+    t('another login may not', (await as('GET', '/ai', undefined, 'teacher')).body.paid === false);
+    const sweets = { request: 'Share sweets', concept: 'Sharing' };
+    r = await as('POST', DRAFTS, sweets, 'teacher');
+    t('without a key, another login gets no questions', r.status === 422 && r.body.error === 'Add your AI key first.');
+    r = await as('POST', '/ai/check', { key: 'AIza-free-key-of-a-teacher' }, 'teacher');
+    t('a free key is recognised and tried', r.status === 200 && r.body.company === 'gemini' && r.body.model === 'gemini-flash-latest');
+    t('and is not sent back', !JSON.stringify(r.body).includes('free-key'));
+    r = await as('POST', DRAFTS, { ...sweets, ai: { key: 'AIza-free-key-of-a-teacher' } }, 'teacher');
+    t('with it, questions are made', (await finished(r.body.job)).status === 'done');
+    r = await as('POST', DRAFTS, { ...sweets, ai: { key: 'gsk_used-key-of-a-teacher' } }, 'teacher');
+    view = await finished(r.body.job);
+    t('a key that is used up says so', view.status === 'failed' && view.kind === 'used' && /exhausted.*Please change it/.test(view.error));
+    for (const ai of [{ key: 'x' }, { key: 5 }, { key: 'has a space in it' }, { key: 'gsk_1234567890', company: '__proto__' }, { key: 'gsk_1234567890', model: '../x y' }, { key: 'zzz_1234567890' }]) {
+        t(`a bad key ${JSON.stringify(ai)} → 422`, (await as('POST', '/ai/check', ai)).status === 422 && (await as('POST', DRAFTS, { ...sweets, ai })).status === 422);
+    }
+    t('an unknown key asks for the company', (await as('POST', '/ai/check', { key: 'zzz_1234567890' })).body.kind === 'company');
 
     const { job } = (await as('POST', DRAFTS, { request: 'Share sweets', concept: ' Sharing ' })).body;
     view = await finished(job);

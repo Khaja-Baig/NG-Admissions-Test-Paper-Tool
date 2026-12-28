@@ -1,9 +1,9 @@
-// Makes a question type from a description or a sample question, with Claude.
+// Makes a question type from a description or a sample question, with AI.
 //
-//   1. Claude writes the question type as data (never code that is run).
+//   1. The AI writes the question type as data (never code that is run).
 //   2. checkDraft() tries it out: limits, options, languages. The engine works out
 //      every answer from the formula.
-//   3. Claude, without seeing the formula or the answers, solves sample questions from
+//   3. The AI, without seeing the formula or the answers, solves sample questions from
 //      their wording alone. A different answer means the wording or the formula is wrong.
 //   Problems go back to step 1. What is left at the end is for a person to approve.
 //
@@ -23,7 +23,7 @@ const SAMPLES_TO_SOLVE = 9;
 const FIELDS = ['name', 'description', 'difficulties', 'variables', 'derive', 'conditions', 'answer', 'steps', 'decimals', 'mistakes',
     'optionLimit', 'alsoCorrectWhen', 'contexts', 'option', 'words'];
 
-// ── What Claude is told ─────────────────────────────────────────────────────
+// ── What the AI is told ─────────────────────────────────────────────────────
 
 const example = id => {
     const { id: _, concept, ...type } = getType(id);
@@ -233,7 +233,7 @@ function checkConceptInfo(info) {
     return ok ? [] : ['this concept is new: "conceptInfo" needs a title and an explanation (a list of short texts) in en, hi and mr'];
 }
 
-/** Claude solves samples from the wording alone. Returns { problems, notes, solved }. */
+/** The AI solves samples from the wording alone. Returns { problems, notes, solved }. */
 async function solveSamples(type, ask) {
     const samples = sampleQuestions(type, SAMPLES_TO_SOLVE).map((q, i) => {
         // English most often; Hindi and Marathi at different levels and wordings
@@ -269,7 +269,7 @@ const idFrom = name => `${name.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace
  * @param {string} job.concept         concept key
  * @param {string} [job.logic]         how it is solved, in the person's words
  * @param {string} [job.rightAnswer]   the answer to the sample question
- * @param {boolean} job.isNewConcept   Claude also writes a title and explanation
+ * @param {boolean} job.isNewConcept   the AI also writes a title and explanation
  * @param {object[]} [job.messages]    the conversation so far, to change an earlier draft
  * @param {Function} ask
  * @param {Function} onStep            told what is happening, in words for the screen
@@ -295,7 +295,7 @@ async function createType({ request, concept, isNewConcept, logic = '', rightAns
         try {
             const reply = readJson(text);
             if (reply.cannot) {
-                const refusal = new Error(`Claude could not make this: ${String(reply.cannot).slice(0, 500)}`);
+                const refusal = new Error(`The AI could not make this: ${String(reply.cannot).slice(0, 500)}`);
                 refusal.final = true;
                 throw refusal;
             }
@@ -316,7 +316,7 @@ async function createType({ request, concept, isNewConcept, logic = '', rightAns
                 if (!problems.length) return { type, notes, solved: result.solved, drafts: draft, messages: history };
             }
         } catch (err) {
-            if (err.final || err.fromClaude) throw err;
+            if (err.final || err.fromAi) throw err;
             problems = [err.message];
         }
         history.push({

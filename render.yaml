@@ -17,8 +17,10 @@ services:
       - key: RATE_LIMIT_MAX_REQUESTS
         value: 1000
       - key: ANTHROPIC_API_KEY
-        sync: false   # optional, only for new question types with AI
+        sync: false   # optional: a paid key, only for the logins in AI_OWNER_EMAILS
       - key: CLAUDE_MODEL
+        sync: false
+      - key: AI_OWNER_EMAILS
         sync: false
       - key: ADMIN_EMAILS
         sync: false   # optional, comma-separated

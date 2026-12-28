@@ -108,6 +108,7 @@
                         <a class="subtab" href="#setup/questions" data-section="questions">Question types</a>
                     </nav>
                     <div class="actions">
+                        <button class="small" id="aiKeyButton" onclick="openKeyDialog()">Add AI key</button>
                         <span class="hint" id="adminUserInfo"></span>
                         <button class="small" onclick="adminLogout()">Log out</button>
                     </div>
@@ -226,6 +227,7 @@
     <!-- A new concept or question type, from a blueprint -->
     <dialog class="picker wide" id="makerDialog" aria-labelledby="makerTitle">
         <div class="dialog-head"><h2 id="makerTitle"></h2><button class="quiet" onclick="closeMaker()">Close</button></div>
+        <div id="aiNote" role="status" hidden></div>
         <p class="message" id="makerError" role="alert" hidden></p>
         <div id="makerForm">
             <div class="field" id="makerConceptField">
@@ -239,8 +241,6 @@
             <div id="patternFound" aria-live="polite"></div>
             <button class="link" id="patternManual" onclick="chooseLogicByHand()">Or choose the logic myself</button>
             <div id="patternDetails" hidden></div>
-            <p id="aiMissing" class="message">Questions with words need AI, and it is not connected yet: the server needs a Claude API key.
-                Number patterns, such as 2, 5, 11, 23, work without it.</p>
             <div id="aiParts">
                 <div class="field">
                     <label for="aiLogic">How is it solved? <span class="hint">(optional, in your own words)</span></label>
@@ -262,6 +262,53 @@
     </dialog>
 
     <!-- Add or swap a question -->
+    <!-- The AI key of this person -->
+    <dialog class="picker" id="keyDialog" aria-labelledby="keyTitle">
+        <div class="dialog-head"><h2 id="keyTitle">AI key</h2><button class="quiet" onclick="document.getElementById('keyDialog').close()">Close</button></div>
+        <p class="hint">Only new questions with words need AI. Papers, sets and printing never do.</p>
+        <p id="keyNow" role="status"></p>
+        <form onsubmit="event.preventDefault(); saveKey()">
+            <div class="field">
+                <label for="keyInput" id="keyLabel">Paste your key</label>
+                <input type="password" id="keyInput" maxlength="500" autocomplete="off" spellcheck="false" placeholder="Gemini, ChatGPT, Claude, Groq or another">
+            </div>
+            <p class="message trouble" id="keyError" role="alert" hidden></p>
+            <div class="field" id="keyCompanyField" hidden>
+                <label for="keyCompany">Which company is the key from?</label>
+                <select id="keyCompany">
+                    <option value="">Find out by itself</option>
+                    <option value="gemini">Google Gemini</option>
+                    <option value="openai">ChatGPT (OpenAI)</option>
+                    <option value="claude">Claude</option>
+                    <option value="groq">Groq</option>
+                    <option value="openrouter">OpenRouter</option>
+                    <option value="xai">Grok (xAI)</option>
+                    <option value="deepseek">DeepSeek</option>
+                    <option value="mistral">Mistral</option>
+                </select>
+            </div>
+            <div class="actions end">
+                <button type="button" class="danger" id="keyRemove" onclick="removeKey()">Remove</button>
+                <button class="primary" id="keySave" type="submit">Check and save</button>
+            </div>
+        </form>
+        <div class="field" id="keyModelField" hidden>
+            <label for="keyModel">Model <span class="hint">(chosen for you)</span></label>
+            <select id="keyModel" onchange="chooseModel(this.value)"></select>
+        </div>
+        <details class="key-help">
+            <summary>Where do I get a free key?</summary>
+            <ul>
+                <li><a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google Gemini</a>: a good first choice</li>
+                <li><a href="https://openrouter.ai/keys" target="_blank" rel="noopener">OpenRouter</a>: here only its free models are used</li>
+                <li><a href="https://console.groq.com/keys" target="_blank" rel="noopener">Groq</a>: fast, but its free plan may allow too little text</li>
+            </ul>
+            <p class="hint">A free key has a limit for each day, and usually works again the next day. ChatGPT and Claude keys cost money.
+                Companies may read what is sent with a free key, so do not write names or details of real students.</p>
+        </details>
+        <p class="hint">Your key stays in this browser. The tool uses it only for your own questions and never saves it on the server.</p>
+    </dialog>
+
     <dialog class="picker" id="picker" aria-labelledby="pickerTitle">
         <h2 id="pickerTitle"></h2>
         <div class="field">
@@ -340,6 +387,7 @@
     <script src="trust.js"></script>
     <script src="blueprint.js"></script>
     <script src="types.js"></script>
+    <script src="aiKey.js"></script>
     <script src="maker.js"></script>
     <script src="print.js"></script>
 </body>
