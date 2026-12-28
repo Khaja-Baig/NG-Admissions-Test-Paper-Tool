@@ -29,7 +29,7 @@ app.use(express.json({ limit: '3mb' }));           // 26 sets of 60 questions
 
 app.use('/api/', rateLimit({
     windowMs: 15 * 60 * 1000,
-    max: Number(process.env.RATE_LIMIT_MAX_REQUESTS) || 1000,
+    max: Number(process.env.RATE_LIMIT_API_MAX) || 1000, // people in one office share an address
     standardHeaders: true,
     legacyHeaders: false,
     message: { error: 'Too many requests. Wait a few minutes.' }
