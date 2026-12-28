@@ -2,7 +2,8 @@
 // Claude itself is replaced by scripted answers.
 
 const assert = require('assert');
-const { createType, checkDraft, examplesOf, writerPrompt } = require('../engine/author');
+const { createType, createPattern, checkDraft, examplesOf, writerPrompt } = require('../engine/author');
+const { findLogic, listLogics, makeType, termsOf } = require('../engine/patterns');
 const { listTypes } = require('../engine/registry');
 const { sharing, solve } = require('./fakeClaude');
 
@@ -27,7 +28,7 @@ function scripted(drafts, solver = solve) {
 const changed = edit => { const c = copy(sharing); edit(c.type, c); return c; };
 
 const BAD = {
-    'a wrong formula': c => { c.answer = 'total - children'; },
+    'a wrong formula': c => { c.answer = 'total - children'; c.steps = { result: 'total - children' }; },
     'a text that leaves out a number': c => { c.contexts[0].text.en = 'Some laddoos are shared equally between {children} children, {total} in all but 3 are lost.\nHow many does each get?'; }
 };
 const REFUSED_BY_PROGRAM = {
@@ -41,6 +42,9 @@ const REFUSED_BY_PROGRAM = {
     'an impossible condition': c => { c.conditions = ['ans > 1000']; },
     'too few questions': c => { c.variables = { children: { int: [3, 4] }, each: { int: [5, 6] } }; c.difficulties = { easy: {} }; },
     'long decimals': c => { c.answer = 'total / (children + 7)'; c.conditions = []; },
+    'no solving steps': c => { delete c.steps; },
+    'steps that give another answer': c => { c.steps = { result: 'total - children' }; },
+    'a fraction while solving': c => { c.steps = { part: 'total / (children + 1)', result: 'total / children' }; },
     'an unknown level': c => { c.difficulties = { extreme: {} }; },
     'contexts that are not a list': c => { c.contexts = 'text'; }
 };
@@ -136,6 +140,65 @@ const REFUSED_BY_PROGRAM = {
         for (const e of examplesOf({ ...sharing.type, id: 'x', concept: 'sharing' }, 6)) {
             assert(e.en.correctLetter === e.hi.correctLetter && e.hi.correctLetter === e.mr.correctLetter);
         }
+    });
+
+    await test('the logic reaches Claude, and a wrong answer to the sample is sent back', async () => {
+        const job = { ...JOB, logic: 'Divide by the children', rightAnswer: '6 laddoos' };
+        const { ask, calls } = scripted([{ ...sharing, sampleValues: { children: 4, each: 5 } }, { ...sharing, sampleValues: { children: 4, each: 6 } }]);
+        assert.strictEqual((await createType(job, ask)).drafts, 2);
+        assert.match(calls[0].last, /must be followed:\nDivide by the children/);
+        assert.match(calls[1].last, /your formula gives "5", but the right answer is "6 laddoos"/);
+    });
+
+    // ---- A person's own pattern, without Claude ----
+    await test('finds the logic of an example', () => {
+        const expected = {
+            '3,7,11,15': 'add 19', '50,45,40,35': 'subtract 30', '2,6,18,54': 'multiply 162', '96,48,24,12': 'divide 6',
+            '9,16,25,36': 'squares 49', '1,8,27,64': 'cubes 125', '2,5,10,17': 'grow 26', '90,87,82,75': 'fall 66',
+            '2,3,5,8,13': 'sum 21', '2,5,11,23': 'timesPlus 47', '3,5,9,17': 'timesMinus 33',
+            '3,6,9,18,21': 'cycle 42', '5,4,10,12,20,36': 'turns 40'
+        };
+        for (const [terms, want] of Object.entries(expected)) {
+            const [f] = findLogic(terms.split(',').map(Number));
+            assert.strictEqual(f && `${f.logic.id} ${f.next}`, want, terms);
+        }
+        assert.deepStrictEqual(findLogic([7, 3, 9, 2, 40]), []);
+        assert.deepStrictEqual(findLogic([1, 2]), []);
+        assert.strictEqual(new Set(findLogic([5, 4, 10, 12, 20]).map(f => f.next)).size, 2, 'two logics fit');
+    });
+    await test('every logic makes questions that follow it, in three languages', () => {
+        for (const l of listLogics()) {
+            const { type } = createPattern({ logic: { id: l.id, ops: l.ops }, limits: l.limits, shown: l.min, level: l.level });
+            for (const e of examplesOf(type, 8)) {
+                const terms = e.en.question.match(/\d+/g).map(Number);
+                const answer = Number(e.en.displayOptions.find(o => o.letter === e.en.correctLetter).text);
+                const found = findLogic(terms).filter(f => f.next === answer);
+                assert(found.length, `${l.id}: ${terms} -> ${answer}`);
+                for (const f of findLogic(terms)) assert(f.next === answer || !e.en.displayOptions.some(o => Number(o.text) === f.next), `${l.id}: ${terms}`);
+                assert.deepStrictEqual(e.mr.question.match(/\d+/g).map(Number), terms);
+            }
+        }
+    });
+    await test('the example itself is one of the questions its own limits allow', () => {
+        for (const terms of [[2, 5, 11, 23], [90, 87, 82, 75], [3, 6, 9, 18, 21]]) {
+            const [f] = findLogic(terms);
+            assert.deepStrictEqual(termsOf(f.logic, f.params, terms.length), terms);
+            for (const [k, v] of Object.entries(f.params)) assert(f.limits[k][0] <= v && v <= f.limits[k][1], k);
+        }
+    });
+    await test('a logic that cannot work is refused in plain words', () => {
+        const good = { logic: { id: 'add' }, limits: { start: [1, 20], n: [2, 9] }, shown: 4, level: 'easy' };
+        const refused = (edit, message) => assert.throws(() => createPattern({ ...good, ...edit }), message);
+        refused({ logic: { id: 'constructor' } }, /Choose a logic/);
+        refused({ logic: { id: 'cycle', ops: ['+', 'x'] } }, /both steps/);
+        refused({ limits: { start: [5, 1], n: [2, 9] } }, /smaller one first/);
+        refused({ limits: { start: ['1', 2], n: [2, 9] } }, /two whole numbers/);
+        refused({ limits: { start: [1, 1], n: [2, 3] } }, /too few/);
+        refused({ shown: 2 }, /Show from 4/);
+        refused({ level: 'expert' }, /level/);
+        refused({ logic: { id: 'subtract' }, limits: { start: [1, 5], n: [50, 60] } }, /do not work/);
+        assert(createPattern({ ...good, logic: { id: 'cubes' }, limits: { start: [1, 8] } }).notes[0].includes('8 different'));
+        assert(makeType(good).steps);
     });
 
     console.log(`Making question types: ${passed} passed, ${failed} failed`);

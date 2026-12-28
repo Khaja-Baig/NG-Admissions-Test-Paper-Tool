@@ -7,13 +7,14 @@
 // Papers are kept in this browser (IndexedDB), not on the server: they hold
 // answer keys, and the server has no login for the people who make papers.
 
-const MAX_SETS = 10;
+const MAX_SETS = 26; // A to Z
 let papers = [];          // newest first
 let activePaperId = null;
 let activeSetIndex = 0;
 let setsWanted = 4;
 let papersBusy = false;
 let paperLang = 'en';
+let dealSets = null;      // names of sets that were just made, shown with a small animation
 const translated = new WeakMap(); // question -> { hi: { question, displayOptions } }
 
 // ---- Saving in the browser ----
@@ -125,7 +126,8 @@ function renderHome() {
             <section class="school-card">
                 <h2>${escapeHtml(label)}</h2>
                 <p class="hint">${plural(total, 'question')}</p>
-                <ul>${plan.map(p => `<li><span>${escapeHtml(conceptTitle(p.concept))}</span> <b>${p.count}</b></li>`).join('')}</ul>
+                <div class="mix-bar" aria-hidden="true">${plan.map(p => `<i style="flex: ${p.count}; ${colourOf(p.concept)}"></i>`).join('')}</div>
+                <ul>${plan.map(p => `<li><span class="dot" style="${colourOf(p.concept)}">${escapeHtml(conceptTitle(p.concept))}</span> <b>${p.count}</b></li>`).join('')}</ul>
                 <div class="actions">
                     ${total ? `<button class="primary" onclick="makePaper('${id}')" aria-label="Make a paper for ${escapeHtml(label)}">Make paper</button>` : ''}
                     <a href="#setup/school/${id}" aria-label="Edit the blueprint of ${escapeHtml(label)}">Edit blueprint</a>
@@ -146,9 +148,9 @@ function renderHome() {
 
 const niceDate = date => new Date(date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
 
-function changeSets(by) {
-    setsWanted = Math.min(MAX_SETS, Math.max(1, setsWanted + by));
-    document.getElementById('setCount').textContent = setsWanted;
+function setSets(count) {
+    setsWanted = Math.min(MAX_SETS, Math.max(1, Math.round(count) || 1));
+    document.getElementById('setCount').value = setsWanted;
 }
 
 // ---- Make, open, rename, delete ----
@@ -156,7 +158,9 @@ function changeSets(by) {
 function makePaper(school) {
     whileBusy(async () => {
         const { sets } = await postJson('/api/papers/generate', { school, sets: setsWanted });
+        dealSets = sets.map(s => s.name);
         await keepNewPaper(school, planFor(school), sets);
+        toast(`Paper ready: ${plural(sets.length, 'set')}, ${sets.length * sets[0].questions.length} different questions`);
     });
 }
 
@@ -208,17 +212,6 @@ function selectSet(index) {
     renderPaper();
 }
 
-function addSet() {
-    const paper = activePaper();
-    whileBusy(async () => {
-        const [first, ...rest] = paper.sets;
-        const questions = await varyQuestions(first.questions, rest.flatMap(s => s.questions));
-        paper.sets.push({ name: setLetter(paper.sets.length), questions });
-        activeSetIndex = paper.sets.length - 1;
-        await savePaper(paper);
-    });
-}
-
 /** New names and numbers for one question in the set on screen. */
 function newNumbers(index) {
     const paper = activePaper();
@@ -251,16 +244,26 @@ const removeQuestion = index =>
     papersBusy || changeAllSets(`Q${index + 1} removed${everySet()}`, set => set.questions.splice(index, 1));
 
 /**
- * Puts questions in the paper: as they are in Set A, as variations in the other sets.
+ * Puts questions in the paper: as they are in the first set, as variations in the
+ * others. A mixed set takes each question from one of those.
  * @param {number|null} replace  the question to swap out, or null to add
  */
 async function putInPaper(picked, replace) {
     const paper = activePaper();
     // Work out every set first, so a failure cannot leave the sets different
     const additions = [picked];
+    const used = paper.sets.flatMap(s => s.questions);
     for (const set of paper.sets.slice(1)) {
-        additions.push(await varyQuestions(picked, [...set.questions, ...additions.flat()]));
+        additions.push(set.mix ? null : await varyQuestions(picked, [...used, ...additions.filter(Boolean).flat()]));
     }
+    const made = additions.flatMap((questions, i) => (questions ? [{ questions, name: paper.sets[i].name }] : []));
+    additions.forEach((questions, i) => {
+        if (questions) return;
+        additions[i] = picked.map((_, j) => {
+            const source = made[(i + j) % made.length];
+            return { ...source.questions[j], from: source.name };
+        });
+    });
     const order = paper.plan.map(p => p.concept);
     const sameConcept = replace !== null && paper.sets[0].questions[replace].concept === picked[0].concept;
     await changeAllSets(
@@ -306,13 +309,20 @@ function renderPaper() {
     document.getElementById('paperLang').value = paperLang;
     document.getElementById('paperName').value = paper.name;
     document.getElementById('paperStats').textContent =
-        `${paper.school ? `${schoolLabel(paper.school)} · ` : ''}${plural(set.questions.length, 'question')}`;
+        `${paper.school ? `${schoolLabel(paper.school)} · ` : ''}${plural(paper.sets.length, 'set')} · ${plural(set.questions.length, 'question')} each`;
     document.getElementById('printBtn').disabled = !set.questions.length;
 
     document.getElementById('paperSets').innerHTML = paper.sets.map((s, i) =>
-        `<button class="set-btn ${i === activeSetIndex ? 'active' : ''}" aria-pressed="${i === activeSetIndex}" onclick="selectSet(${i})">Set ${s.name}</button>`).join('')
+        `<button class="set-btn ${i === activeSetIndex ? 'active' : ''} ${s.mix ? 'mix' : ''} ${dealSets && dealSets.includes(s.name) ? 'deal' : ''}"
+            style="--i: ${dealSets ? dealSets.indexOf(s.name) : 0}" aria-pressed="${i === activeSetIndex}" aria-label="Set ${s.name}${s.mix ? ', a mix' : ''}" onclick="selectSet(${i})">${s.name}</button>`).join('')
         + (paper.sets.length < MAX_SETS && set.questions.length
-            ? '<button class="set-btn add" onclick="addSet()">+ Set</button>' : '');
+            ? '<button class="set-btn add" onclick="openSetDialog()">+ New set</button>' : '');
+    dealSets = null;
+    document.getElementById('setTitle').textContent = `Set ${set.name}`;
+    const from = [...new Set(set.questions.map(q => q.from).filter(Boolean))].sort();
+    document.getElementById('setInfo').textContent = set.mix && from.length ? `Mixed from Sets ${inWords(from)}` : '';
+    document.getElementById('removeSetBtn').hidden = paper.sets.length < 2;
+    renderCheck(paper);
 
     // Only worth a line when the paper is not what the blueprint asks for
     const have = concept => set.questions.filter(q => q.concept === concept).length;
@@ -329,16 +339,22 @@ function renderPaper() {
     let lastConcept = null;
     document.getElementById('paperQuestions').innerHTML = set.questions.map((original, i) => {
         const q = inLanguage(original, paperLang);
-        const heading = q.concept === lastConcept ? '' : `<h3 class="concept-heading">${escapeHtml(conceptTitle(q.concept))}</h3>`;
+        const heading = q.concept === lastConcept ? '' : `<h3 class="concept-heading dot" style="${colourOf(q.concept)}">${escapeHtml(conceptTitle(q.concept))}</h3>`;
         lastConcept = q.concept;
+        const checked = checkOf(activeSetIndex, i);
+        const problem = checked && checked.problems.length ? `<p class="problem">${escapeHtml(checked.problems[0])}</p>` : '';
+        const working = showAnswer && checked && checked.working.length
+            ? `<p class="working">${checked.working.map(w => `<span>${escapeHtml(w)}</span>`).join(' ')}</p>` : '';
         return heading + questionHtml(q, i + 1, {
             showAnswer,
+            under: working + problem,
             after: `<div class="pq-actions">
-                <span class="level">${escapeHtml(q.difficulty)}</span>
+                <span class="level ${escapeHtml(q.difficulty)}">${q.from ? `from ${escapeHtml(q.from)} · ` : ''}${escapeHtml(q.difficulty)}</span>
                 <button class="quiet" onclick="newNumbers(${i})" title="New names and numbers, only in Set ${set.name}">New numbers</button>
                 <button class="quiet" onclick="openPicker(${i})" title="Another question type, in every set">Swap</button>
                 <button class="quiet" onclick="removeQuestion(${i})" title="Remove from every set">Remove</button>
             </div>`
         });
-    }).join('') || '<div class="empty"><h2>This paper is empty</h2><p>Add questions, then press "+ Set" for variations.</p></div>';
+    }).join('') || '<div class="empty"><h2>This paper is empty</h2><p>Add your first question, then press "+ New set" for variations.</p></div>';
+    checkPaper(paper);
 }

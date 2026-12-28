@@ -49,7 +49,7 @@ body {
 .options.one { grid-template-columns: minmax(0, 1fr); }
 .options.four span, .options.two span { white-space: nowrap; }
 .key { border-collapse: collapse; margin: 0 auto; }
-.key th, .key td { border: 0.25mm solid #000; padding: 0.6mm 4mm; text-align: center; min-width: 15mm; }
+.key th, .key td { border: 0.25mm solid #000; padding: 0.6mm 2.5mm; text-align: center; min-width: 14mm; white-space: nowrap; }
 .key th { background: #eee; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
 @media screen { .page { box-shadow: 0 1mm 4mm rgba(0, 0, 0, .25); } }
 @media print { body { background: none; } .page { margin: 0; } }
@@ -132,13 +132,15 @@ function paperSheet(heading, footer, questions, words) {
 /** One table with a column for each set. */
 function answerKeySheet(heading, footer, sets) {
     const ROWS = 28; // what fits under the heading
+    const COLUMNS = 9;
     const count = Math.max(...sets.map(s => s.questions.length));
     const blocks = [headerBlock(heading)];
-    for (let from = 0; from < count; from += ROWS) {
+    const parts = Array.from({ length: Math.ceil(sets.length / COLUMNS) }, (_, i) => sets.slice(i * COLUMNS, (i + 1) * COLUMNS));
+    for (const part of parts) for (let from = 0; from < count; from += ROWS) {
         const rows = Array.from({ length: Math.min(ROWS, count - from) }, (_, i) => from + i);
         blocks.push({
-            html: `<table class="key"><tr><th>Q</th>${sets.map(s => `<th>Set ${escapeHtml(s.name)}</th>`).join('')}</tr>
-                ${rows.map(i => `<tr><th>${i + 1}</th>${sets.map(s => `<td>${s.questions[i] ? s.questions[i].correctLetter : ''}</td>`).join('')}</tr>`).join('')}</table>`
+            html: `<table class="key"><tr><th>Q</th>${part.map(s => `<th>Set ${escapeHtml(s.name)}</th>`).join('')}</tr>
+                ${rows.map(i => `<tr><th>${i + 1}</th>${part.map(s => `<td>${s.questions[i] ? s.questions[i].correctLetter : ''}</td>`).join('')}</tr>`).join('')}</table>`
         });
     }
     return { blocks, footer, pageText: ENGLISH_SHEET.page };

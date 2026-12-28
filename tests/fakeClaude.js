@@ -13,6 +13,7 @@ const sharing = {
         derive: { total: 'children * each' },
         conditions: ['ans != children'],
         answer: 'total / children',
+        steps: { result: 'total / children' },
         mistakes: ['total - children', 'children', 'ans + 1', 'ans - 1'],
         contexts: [{ text: {
             en: '{total} laddoos are shared equally between {children} children.\nHow many laddoos does each child get?',
@@ -41,7 +42,7 @@ async function ask({ messages, task }) {
     const last = messages[messages.length - 1].content;
     if (task === 'solve') return solve(last);
     if (last.includes('impossible')) return '{ "cannot": "It needs a picture." }';
-    return JSON.stringify(sharing);
+    return JSON.stringify({ ...sharing, sampleValues: { children: 4, each: 6 } });
 }
 
 module.exports = { sharing, solve };

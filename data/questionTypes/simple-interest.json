@@ -15,6 +15,7 @@
     "derive": { "time": "1" },
     "conditions": ["isInt(ans)"],
     "answer": "principal * rate / 100",
+    "steps": { "result": "principal * rate / 100" },
     "mistakes": ["principal + rate", "round(principal / 10)", "principal + ans", "ans * 10", "round(principal / rate)", "ans * 2"],
     "contexts": [{ "text": { "en": "{name} deposits ₹{principal} in a bank.\nThe bank gives {rate}% interest per year.\nHow much interest will {name} get in 1 year?", "hi": "{name} बैंक में ₹{principal} जमा {name.female ? 'करती' : 'करता'} है।\nबैंक {rate}% सालाना ब्याज देता है।\n1 साल में {name} को कितना ब्याज मिलेगा?", "mr": "{name} बँकेत ₹{principal} जमा {name.female ? 'करते' : 'करतो'}.\nबँक दरवर्षी {rate}% व्याज देते.\n1 वर्षात {name}ला किती व्याज मिळेल?" } }],
     "option": { "en": "₹{value}", "hi": "₹{value}", "mr": "₹{value}" }
@@ -33,8 +34,9 @@
       "time": { "int": [2, 4] }
     },
     "derive": { "amount": "principal + principal * rate * time / 100" },
-    "conditions": ["isInt(amount)"],
+    "conditions": ["isInt(amount)", "isInt(principal * rate / 100)"],
     "answer": "principal",
+    "steps": { "percent": "rate * time", "amountOf100": "100 + percent", "result": "amount * 100 / amountOf100" },
     "mistakes": ["round(amount - amount * rate * time / 100)", "round(amount - amount * rate / 100)", "round(amount * rate * time / 100)", "amount - rate * time", "amount - principal", "ans + 100", "ans - 50"],
     "contexts": [{ "text": { "en": "An amount becomes ₹{amount} in {time} years at {rate}% per year simple interest.\nWhat was the original principal amount?", "hi": "कोई रकम {rate}% सालाना साधारण ब्याज पर {time} साल में ₹{amount} हो जाती है।\nमूलधन कितना था?", "mr": "एक रक्कम दरवर्षी {rate}% सरळ व्याजाने {time} वर्षांत ₹{amount} होते.\nमूळ मुद्दल किती होते?" } }],
     "option": { "en": "₹{value}", "hi": "₹{value}", "mr": "₹{value}" }
@@ -54,8 +56,9 @@
       "time": { "int": [2, 4] }
     },
     "derive": { "interest": "principal * rate * time / 100" },
-    "conditions": ["isInt(interest)"],
+    "conditions": ["isInt(interest)", "isInt(principal * rate / 100)"],
     "answer": "principal + interest",
+    "steps": { "oneYear": "principal * rate / 100", "allYears": "oneYear * time", "result": "principal + allYears" },
     "mistakes": ["interest", "principal + interest / time", "principal + rate * time", "interest / time", "ans + 100", "principal - interest"],
     "contexts": [{ "text": { "en": "{name} deposits ₹{principal} in a bank\nwhere {name.he} gets {rate}% simple interest per year.\nHow much total amount will {name.he} have after {time} years?", "hi": "{name} बैंक में ₹{principal} जमा {name.female ? 'करती' : 'करता'} है, जहाँ उसे {rate}% सालाना साधारण ब्याज मिलता है।\n{time} साल बाद उसके पास कुल कितनी रकम होगी?", "mr": "{name} बँकेत ₹{principal} जमा {name.female ? 'करते' : 'करतो'}, जिथे {name.female ? 'तिला' : 'त्याला'} दरवर्षी {rate}% सरळ व्याज मिळते.\n{time} वर्षांनंतर {name.female ? 'तिच्याकडे' : 'त्याच्याकडे'} एकूण किती रक्कम असेल?" } }],
     "option": { "en": "₹{value}", "hi": "₹{value}", "mr": "₹{value}" }
@@ -75,6 +78,7 @@
     "derive": { "time": "1", "interest": "principal * rate / 100" },
     "conditions": ["isInt(interest)"],
     "answer": "rate",
+    "steps": { "result": "interest * 100 / principal" },
     "mistakes": ["round(principal / interest)", "ans * 2", "ans + 5", "ans - 2", "ans - 5", "ans + 2"],
     "optionLimit": "value < 100",
     "contexts": [{ "text": { "en": "The interest on ₹{principal} for 1 year is ₹{interest}.\nWhat is the annual rate of interest?", "hi": "₹{principal} पर 1 साल का ब्याज ₹{interest} है।\nब्याज की सालाना दर कितनी है?", "mr": "₹{principal} वर 1 वर्षाचे व्याज ₹{interest} आहे.\nव्याजाचा वार्षिक दर किती आहे?" } }],

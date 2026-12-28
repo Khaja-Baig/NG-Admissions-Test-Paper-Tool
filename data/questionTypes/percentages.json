@@ -15,6 +15,7 @@
     "derive": { "notFresh": "total - fresh" },
     "conditions": ["isInt(ans)"],
     "answer": "notFresh * 100 / total",
+    "steps": { "bad": "total - fresh", "result": "bad * 100 / total" },
     "mistakes": ["100 - ans", "notFresh", "round(notFresh * 100 / fresh)", "fresh"],
     "optionLimit": "value < 100",
     "contexts": [{ "text": { "en": "I bought {total} {item}, out of which {fresh} were fresh.\nWhat percentage of {item} are not fresh?", "hi": "मैंने {total} {item} खरीदे, जिनमें से {fresh} ताज़े थे।\nकितने प्रतिशत {item} ताज़े नहीं थे?", "mr": "मी {total} {item} विकत {item|=घेतले/घेतल्या/घेतली}, त्यांपैकी {fresh} {item|=ताजे होते/ताज्या होत्या/ताजी होती}.\nकिती टक्के {item} {item|=ताजे नव्हते/ताज्या नव्हत्या/ताजी नव्हती}?" } }],
@@ -38,6 +39,7 @@
     "derive": { "finalSubset": "subset + added", "finalTotal": "total + added" },
     "conditions": ["isInt(ans)"],
     "answer": "finalSubset * 100 / finalTotal",
+    "steps": { "part": "subset + added", "all": "total + added", "result": "part * 100 / all" },
     "mistakes": ["round(finalSubset * 100 / total)", "round(subset * 100 / total)", "round(subset * 100 / finalTotal)", "100 - ans", "finalSubset"],
     "optionLimit": "value < 100",
     "contexts": [{ "text": { "en": "{name} bought {total} flowers, out of which {subset} are {flower}.\nIf {name.he} bought {added} more {flower}, then what is the percentage of {flower}?", "hi": "{name} ने {total} फूल खरीदे, जिनमें से {subset} फूल {flower} के हैं।\nअगर वह {flower} के {added} फूल और खरीद ले, तो {flower} के फूलों का प्रतिशत कितना होगा?", "mr": "{name}ने {total} फुले विकत घेतली, त्यांपैकी {subset} फुले {flower}ची आहेत.\nजर {name.female ? 'तिने' : 'त्याने'} {flower}ची आणखी {added} फुले विकत घेतली, तर {flower}च्या फुलांची टक्केवारी किती होईल?" } }],
@@ -61,6 +63,7 @@
     },
     "conditions": ["isInt(ans)"],
     "answer": "(targetPercent * (redCount + blueCount) - 100 * blueCount) / (100 - targetPercent)",
+    "steps": { "otherPercent": "100 - targetPercent", "all": "redCount * 100 / otherPercent", "needed": "all - redCount", "result": "needed - blueCount" },
     "mistakes": ["ans + blueCount", "round(targetPercent * (redCount + blueCount) / 100) - blueCount", "round(targetPercent * redCount / 100)", "redCount - blueCount", "round(targetPercent * (redCount + blueCount) / 100)"],
     "contexts": [{ "text": { "en": "{name} has {redCount} {colours.a} {item} and {blueCount} {colours.b} {item}.\nHow many {colours.b} {item} should {name.he} buy so that the percentage of {colours.b} {item} becomes {targetPercent}%?", "hi": "{name} के पास {redCount} {colours.a} {item} और {blueCount} {colours.b} {item} हैं।\nउसे कितने {colours.b} {item} और खरीदने चाहिए ताकि {colours.b} {item|o} का प्रतिशत {targetPercent}% हो जाए?", "mr": "{name}कडे {redCount} {colours.a|for item} {item} आणि {blueCount} {colours.b|for item} {item} आहेत.\n{colours.b|o} {item|o}ची टक्केवारी {targetPercent}% होण्यासाठी {name.female ? 'तिने' : 'त्याने'} आणखी किती {colours.b|for item} {item} विकत {item|=घ्यायला हवेत/घ्यायला हव्यात}?" } }],
     "option": { "en": "{value}", "hi": "{value}", "mr": "{value}" }
@@ -79,6 +82,7 @@
     },
     "conditions": ["isInt(ans)"],
     "answer": "subset * 100 / total",
+    "steps": { "result": "subset * 100 / total" },
     "mistakes": ["100 - ans", "subset", "total - subset", "round(subset * 100 / (total - subset))"],
     "optionLimit": "value < 100",
     "contexts": [
@@ -106,6 +110,7 @@
     },
     "conditions": ["isInt(ans)"],
     "answer": "price * percent / 100",
+    "steps": { "result": "price * percent / 100" },
     "mistakes": ["price - percent", "price + percent", "price - ans", "round(price / percent)", "round(price / 10)", "ans + percent"],
     "contexts": [
       { "text": { "en": "The price of a {item} is ₹{price}. The shopkeeper gives a discount of {percent}%.\nWhat is the amount of the discount?", "hi": "एक {item|o} की कीमत ₹{price} है। दुकानदार {percent}% की छूट देता है।\nछूट की राशि कितनी है?", "mr": "एका {item|of} किंमत ₹{price} आहे. दुकानदार {percent}% सवलत देतो.\nसवलतीची रक्कम किती आहे?" } },
@@ -129,6 +134,7 @@
     },
     "conditions": ["isInt(ans)", "totalMarks < 100"],
     "answer": "marksObtained * 100 / totalMarks",
+    "steps": { "result": "marksObtained * 100 / totalMarks" },
     "mistakes": ["marksObtained", "100 - ans", "ans + 5", "ans - 5", "100 - totalMarks + marksObtained", "ans - 10"],
     "optionLimit": "value < 100",
     "contexts": [
@@ -159,6 +165,7 @@
     },
     "conditions": ["isInt(change)"],
     "answer": "isIncrease ? population + change : population - change",
+    "steps": { "difference": "population * rate / 100", "result": "isIncrease ? population + difference : population - difference" },
     "mistakes": ["isIncrease ? population - change : population + change", "isIncrease ? population + rate : population - rate", "isIncrease ? population - rate : population + rate", "change", "ans + 10", "ans - 10"],
     "contexts": [
       { "text": { "en": "The population of a village is {population}.\nIn one year, it {direction} by {rate}%.\nWhat will be the new population?", "hi": "एक गाँव की जनसंख्या {population} है।\nएक साल में इसमें {rate}% की {direction} हुई।\nनई जनसंख्या कितनी है?", "mr": "एका गावाची लोकसंख्या {population} आहे.\nएका वर्षात ती {rate}% ने {direction}.\nनवीन लोकसंख्या किती आहे?" } },

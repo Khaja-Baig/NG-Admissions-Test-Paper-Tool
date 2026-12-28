@@ -280,6 +280,33 @@ async function run() {
     r = await req('DELETE', '/api/admin/question-types/linear_two_items');
     t('built-in types cannot be deleted', r.status === 404);
 
+    // A number pattern from a person's own logic, without Claude
+    const PATTERNS = '/api/admin/patterns';
+    r = await req('POST', PATTERNS, {}, 'bad');
+    t('own logic needs a login', r.status === 401);
+    r = await req('POST', `${PATTERNS}/find`, { terms: [2, 5, 11, 23] });
+    t('the logic of an example is found', r.status === 200 && r.body.found[0].next === 47 && r.body.logics.length > 10);
+    const { logic, limits } = r.body.found[0];
+    for (const terms of ['x', [1.5, 2], Array(13).fill(1)]) {
+        r = await req('POST', `${PATTERNS}/find`, { terms });
+        t('bad example → 400', r.status === 400);
+    }
+    for (const body of [undefined, {}, { logic, limits, shown: 5 }, { logic: { id: '__proto__' }, limits, shown: 5, level: 'easy' }, { logic, limits, shown: 5, level: 'hard', name: 5 }]) {
+        r = await req('POST', PATTERNS, body);
+        t('bad logic → 400 with a reason', r.status === 400 && Boolean(r.body.error));
+    }
+    r = await req('POST', PATTERNS, { logic, limits, shown: 5, level: 'hard' });
+    view = (await req('GET', `${DRAFTS}/${r.body.job}`)).body;
+    t('own logic gives examples at once', view.own && view.examples.length === 4 && view.examples.every(e => e.working.length && e.mr));
+    r = await req('POST', `${DRAFTS}/${r.body.job}/approve`);
+    const ownId = r.body.id;
+    r = await req('GET', '/api/rules');
+    t('own logic is listed as such', r.body.rules.some(x => x.id === ownId && x.own && x.concept === 'number patterns'));
+    r = await req('POST', `/api/rules/${ownId}/generate-batch`, { difficulty: 'hard', count: 10 });
+    t('and makes questions', r.body.questions.length === 10);
+    r = await req('DELETE', `/api/admin/question-types/${ownId}`);
+    t('and can be deleted', r.status === 200);
+
     console.log(`Admin CRUD: ${ok}/${ok + fail} passed`);
     if (fail > 0) {
         console.log('❌ Some tests failed!');

@@ -11,6 +11,8 @@ To add one, add an entry here and run `npm run test:engine`, which checks every 
 | `derive` | Extra values worked out from the variables, in order. |
 | `conditions` | Rules every question must meet. `ans` is the answer. |
 | `answer` | Formula, or named formulas when the answer has two parts. |
+| `steps` | How it is solved, as named formulas in order; the last one is the answer. Each must give a whole number. Shown as the working, and used to check the answer. |
+| `decimals` | `true` allows fractions and decimals. |
 | `mistakes` | Formulas for wrong options: what a student gets by a common error. |
 | `optionLimit` | Rule each wrong option must meet, e.g. `value < 100`. |
 | `alsoCorrectWhen` | Drops a wrong option that would in fact be right. |
@@ -21,6 +23,7 @@ To add one, add an entry here and run `npm run test:engine`, which checks every 
 **Variables**: `{ "int": [min, max], "step": 5 }`, `{ "pick": [...] }` or `{ "pool": "names" }`
 (from `data/pools.json`). Limits can use variables above them, e.g. `"total - 5"`.
 `"keep": true` means the value stays the same when a variation is made.
+`"more": [min, max]` are harder numbers, used only when a paper has so many sets that the others run out.
 
 **Text** uses `{variable}` or any formula, e.g. `{name.he}`, `{r1 * 2}`.
 The formula language is described in `engine/expression.js`.

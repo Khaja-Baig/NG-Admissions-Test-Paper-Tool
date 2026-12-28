@@ -4,6 +4,7 @@
 //   vary(type, question)            same structure and wording, new names and numbers
 //   render(type, question, lang)    question -> text and options in a language
 //   checkType(type)                 problems in a question type, [] when it is fine
+//   auditQuestion(type, question)   problems in one question, and how it is solved
 //
 // A question stores values, not text, so one question can be shown in any
 // language and always keeps the same numbers and the same correct option.
@@ -11,7 +12,8 @@
 // The question type format is described in data/questionTypes/README.md.
 
 const WORDS = require('../data/words.json');
-const { evaluate } = require('./expression');
+const { evaluate, explain } = require('./expression');
+const { otherNexts } = require('./patterns');
 const { buildOptions, toFields, keyOf } = require('./options');
 const pools = require('../data/pools.json');
 
@@ -54,13 +56,13 @@ const choicesOf = spec => {
     return spec.where ? pools[spec.pool].filter(entry => evaluate(spec.where, entry)) : pools[spec.pool];
 };
 
-function pickValues(variables, rng, previous) {
+function pickValues(variables, rng, previous, relax) {
     const values = {};
     for (const [name, spec] of Object.entries(variables)) {
-        if (previous && spec.keep) {
+        if (previous && spec.keep && !relax) {
             values[name] = previous[name];
         } else if (spec.int) {
-            const [min, max] = spec.int.map(bound => evaluate(bound, values));
+            const [min, max] = (relax && spec.more ? spec.more : spec.int).map(bound => evaluate(bound, values));
             const step = spec.step || 1;
             const low = Math.ceil(min / step);
             const high = Math.floor(max / step);
@@ -82,29 +84,57 @@ function scopeOf(type, values) {
     return scope;
 }
 
+const numbersIn = value => (typeof value === 'number' ? [value] : Array.isArray(value) ? value.flatMap(numbersIn) : []);
+
+/** The steps a student takes: [{ text: "6000 × 12 ÷ 100", value: 720, whole: true }]. */
+function workingOf(type, scope) {
+    const known = { ...scope };
+    return Object.entries(type.steps || {}).map(([name, src]) => {
+        const step = explain(src, known);
+        known[name] = step.value;
+        return step;
+    });
+}
+
+/** No fraction, decimal or number below zero in the question or on the way to the answer. */
+const isClean = (type, scope, answer) => type.decimals
+    || (Object.values(scope).flatMap(numbersIn).every(Number.isInteger)
+        && Object.values(answer).flatMap(numbersIn).every(Number.isInteger)
+        && workingOf(type, scope).every(s => s.whole && Number.isInteger(s.value) && s.value > 0));
+
 function solve(type, values) {
     const scope = scopeOf(type, values);
     const answer = toFields(type.answer, scope);
     const ans = 'value' in answer && Object.keys(answer).length === 1 ? answer.value : answer;
     const ok = (type.conditions || []).every(c => evaluate(c, { ...scope, ans }))
-        && Object.values(answer).every(v => typeof v !== 'number' || (Number.isFinite(v) && v > 0));
+        && Object.values(answer).every(v => typeof v !== 'number' || (Number.isFinite(v) && v > 0))
+        && isClean(type, scope, answer);
     return ok ? { scope, answer } : null;
 }
 
 // ── Generate and vary ───────────────────────────────────────────────────────
 
-const signatureOf = q => JSON.stringify([q.typeId, q.context, q.values]);
+/**
+ * What makes a question different from others of its type: the numbers a student reads.
+ * With other names only, it is the same question again.
+ */
+function signatureOf(type, question) {
+    const text = fill(type, type.contexts[0].text.en, scopeOf(type, question.values), 'en');
+    const numbers = text.match(/\d+(?:\.\d+)?/g);
+    return `${type.id}: ${numbers ? numbers.join(' ') : text}`;
+}
 
-function build(type, { difficulty, context, rng, previous, avoid }) {
+function build(type, { difficulty, context, rng, previous, avoid, relax }) {
     const variables = variablesFor(type, difficulty);
+    const before = previous && signatureOf(type, previous);
     for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
-        const values = pickValues(variables, rng, previous && previous.values);
+        const values = pickValues(variables, rng, previous && previous.values, relax);
         const solved = values && solve(type, values);
         if (!solved) continue;
 
         const question = { typeId: type.id, difficulty, context, values };
-        if (avoid.has(signatureOf(question))) continue;
-        if (previous && signatureOf(question) === signatureOf(previous)) continue;
+        const signature = signatureOf(type, question);
+        if (avoid.has(signature) || signature === before) continue;
         // Prefer a different answer too, so an old key never fits the new paper
         if (previous && attempt < MAX_ATTEMPTS / 2
             && keyOf(solved.answer) === keyOf(previous.options[previous.correct])) continue;
@@ -125,10 +155,11 @@ function generate(type, { difficulty = Object.keys(type.difficulties)[0], seed, 
     return build(type, { difficulty, context: rng.int(0, type.contexts.length - 1), rng, avoid });
 }
 
-function vary(type, question, { seed, avoid = new Set() } = {}) {
+/** @param {boolean} [options.relax] also change what a variation normally keeps, such as the length of a pattern */
+function vary(type, question, { seed, avoid = new Set(), relax = false } = {}) {
     return build(type, {
         difficulty: question.difficulty, context: question.context,
-        rng: createRng(seed), previous: question, avoid
+        rng: createRng(seed), previous: question, avoid, relax
     });
 }
 
@@ -212,6 +243,39 @@ function render(type, question, lang = 'en') {
     };
 }
 
+// ── Check one question ──────────────────────────────────────────────────────
+
+/**
+ * Checks a finished question from its values alone, without trusting how it was made.
+ * The steps are a second way to the answer, apart from the answer formula.
+ * @returns {{ problems: string[], working: string[] }}
+ */
+function auditQuestion(type, question) {
+    const problems = [];
+    const scope = scopeOf(type, question.values);
+    const answer = toFields(type.answer, scope);
+    const steps = workingOf(type, scope);
+    const working = steps.map(s => `${s.text} = ${s.value}`);
+    const right = question.options[question.correct];
+
+    if (!isClean(type, scope, answer)) problems.push('A fraction or decimal comes up while solving it');
+    if (keyOf(right) !== keyOf(answer)) problems.push('The marked answer is not the right one');
+    const last = steps.length && steps[steps.length - 1].value;
+    const result = 'value' in answer ? answer.value : null;
+    if (steps.length && result !== null && last !== result) problems.push(`Solving it step by step gives ${last}, not ${result}`);
+
+    const texts = render(type, question).options.map(o => o.text);
+    if (new Set(texts).size !== texts.length) problems.push('Two options are the same');
+    const isRight = o => keyOf(o) === keyOf(answer)
+        || Boolean(type.alsoCorrectWhen && evaluate(type.alsoCorrectWhen, { ...scope, ans: result === null ? answer : result, ...o }));
+    if (question.options.filter(isRight).length !== 1) problems.push('More than one option is right');
+    if (Array.isArray(scope.sequence)
+        && otherNexts(scope.sequence, result).some(n => question.options.some(o => o.value === n))) {
+        problems.push('Another logic also fits this pattern, and its answer is one of the options');
+    }
+    return { problems, working };
+}
+
 // ── Check a question type before it is used ─────────────────────────────────
 
 /** @param {number} [options.maxMs] give up on types whose limits make questions slow to find */
@@ -241,7 +305,9 @@ function checkType(type, { samples = 100, maxMs = Infinity } = {}) {
             for (let i = 0; i < samples; i++) {
                 if (Date.now() - startedAt > maxMs) throw new Error('good questions are too hard to find: choose limits that fit the conditions more often');
                 const q = generate(type, { difficulty, seed: i });
-                found.add(signatureOf(q));
+                found.add(signatureOf(type, q));
+                const [problem] = auditQuestion(type, q).problems;
+                if (problem) throw new Error(problem);
                 vary(type, q, { seed: i });
                 for (const lang of languages) {
                     // Every wording must work, not only the one this sample got
@@ -259,4 +325,10 @@ function checkType(type, { samples = 100, maxMs = Infinity } = {}) {
     return problems;
 }
 
-module.exports = { generate, vary, render, checkType, solve, signatureOf, languagesOf };
+/** The right answer for these values as text, e.g. "₹720 profit". */
+function answerText(type, values, lang = 'en') {
+    const scope = scopeOf(type, values);
+    return fill(type, (type.contexts[0].option || type.option)[lang], { ...scope, ...toFields(type.answer, scope) }, lang);
+}
+
+module.exports = { generate, vary, render, checkType, auditQuestion, answerText, solve, signatureOf, languagesOf };

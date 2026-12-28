@@ -5,7 +5,7 @@
 const { randomUUID } = require('crypto');
 const claude = require('./claude');
 const logger = require('./logger');
-const { createType, examplesOf } = require('../engine/author');
+const { createType, createPattern, examplesOf } = require('../engine/author');
 
 const KEEP_MS = 3 * 60 * 60 * 1000;
 const MAX_RUNNING = 3;
@@ -16,7 +16,7 @@ function clearOld() {
 }
 
 /** @param {string} [from]  id of the job whose draft should change */
-function start({ request, concept, isNewConcept, from }) {
+function start({ request, concept, isNewConcept, from, logic, rightAnswer }) {
     clearOld();
     if ([...jobs.values()].filter(j => j.status === 'working').length >= MAX_RUNNING) {
         throw new Error('Other question types are being made right now. Try again in a minute.');
@@ -26,8 +26,8 @@ function start({ request, concept, isNewConcept, from }) {
 
     const id = randomUUID();
     const input = earlier
-        ? { ...earlier.input, request, messages: earlier.draft.messages }
-        : { request, concept, isNewConcept };
+        ? { ...earlier.input, rightAnswer: '', request, messages: earlier.draft.messages }
+        : { request, concept, isNewConcept, logic, rightAnswer };
     const job = { input, status: 'working', step: 'Starting', startedAt: Date.now() };
     jobs.set(id, job);
 
@@ -40,15 +40,24 @@ function start({ request, concept, isNewConcept, from }) {
     return id;
 }
 
+/** A number pattern from a person's own logic: no AI, so the draft is ready at once. */
+function startOwn(input) {
+    clearOld();
+    const draft = { ...createPattern(input), own: true };
+    const id = randomUUID();
+    jobs.set(id, { status: 'done', draft, startedAt: Date.now() });
+    return id;
+}
+
 /** What the browser may see of a job. */
 function view(id) {
     const job = jobs.get(id);
     if (!job) return null;
     const { status, step, error, draft } = job;
     if (!draft) return { status, step, error };
-    const { type, notes, solved, drafts } = draft;
+    const { type, notes, solved, drafts, own } = draft;
     return {
-        status, notes, solved, drafts,
+        status, notes, solved, drafts, own,
         type: { name: type.name, description: type.description, concept: type.concept, difficulties: Object.keys(type.difficulties), conceptInfo: type.conceptInfo },
         examples: examplesOf(type)
     };
@@ -57,4 +66,4 @@ function view(id) {
 const draftOf = id => (jobs.get(id) && jobs.get(id).draft) || null;
 const forget = id => jobs.delete(id);
 
-module.exports = { start, view, draftOf, forget };
+module.exports = { start, startOwn, view, draftOf, forget };

@@ -11,7 +11,7 @@
 
 <body>
     <header class="topbar">
-        <a class="brand" href="#">Test Paper Tool</a>
+        <a class="brand" href="#"><span class="logo" aria-hidden="true"><i></i><i></i><i>A</i></span>Test Paper Tool</a>
         <nav aria-label="Main">
             <a href="#" data-nav="home">Papers</a>
             <a href="#setup" data-nav="setup">Setup</a>
@@ -26,13 +26,13 @@
             <div class="page-head">
                 <div>
                     <h1>Make a paper</h1>
-                    <p class="hint">Every set has the same questions with different names and numbers.</p>
+                    <p class="hint">Choose a school. Every set gets the same kind of questions, with its own names and numbers.</p>
                 </div>
                 <div class="stepper">
                     <span id="setsLabel">Sets in each paper</span>
-                    <button class="icon" aria-label="Fewer sets" onclick="changeSets(-1)">−</button>
-                    <output id="setCount" aria-labelledby="setsLabel">4</output>
-                    <button class="icon" aria-label="More sets" onclick="changeSets(1)">+</button>
+                    <button class="icon" aria-label="Fewer sets" onclick="setSets(setsWanted - 1)">−</button>
+                    <input type="number" id="setCount" min="1" max="26" value="4" aria-labelledby="setsLabel" onchange="setSets(this.value)">
+                    <button class="icon" aria-label="More sets" onclick="setSets(setsWanted + 1)">+</button>
                 </div>
             </div>
             <div class="school-cards" id="schoolCards">
@@ -59,7 +59,7 @@
                     <button class="primary big" id="printBtn" onclick="openPrint()">Print</button>
                 </div>
                 <div class="toolbar">
-                    <div class="paper-sets" id="paperSets"></div>
+                    <div class="paper-sets" id="paperSets" role="group" aria-label="Sets"></div>
                     <div class="actions">
                         <select id="paperLang" aria-label="Language on screen" onchange="changeLanguage(this)">
                             <option value="en">English</option>
@@ -69,6 +69,12 @@
                         <label class="inline"><input type="checkbox" id="showAnswers" onchange="renderPaper()"> Answers</label>
                     </div>
                 </div>
+                <div class="set-head">
+                    <h2 id="setTitle"></h2>
+                    <span class="hint" id="setInfo"></span>
+                    <button class="quiet" id="removeSetBtn" onclick="removeSet()">Remove this set</button>
+                </div>
+                <div class="check" id="checkNote" aria-live="polite"></div>
                 <p class="message" id="planNote" hidden></p>
                 <div id="paperQuestions"></div>
                 <button class="add-question" onclick="openPicker()">+ Add questions</button>
@@ -151,17 +157,44 @@
                 <!-- Question types -->
                 <div class="admin-part" id="setup-questions" hidden>
                     <section class="card">
-                        <h2>New question type with AI</h2>
-                        <p class="hint">Describe a question, or paste one from an old paper. Nothing is used in papers until you approve it.</p>
+                        <div class="paper-head">
+                            <div>
+                                <h2>New question type</h2>
+                                <p class="hint">Give an example and its logic. Nothing is used in papers until you approve it.</p>
+                            </div>
+                            <div class="subtabs">
+                                <button class="subtab active" data-maker="pattern" onclick="showMaker('pattern')">Number pattern</button>
+                                <button class="subtab" data-maker="ai" onclick="showMaker('ai')">Any question, with AI</button>
+                            </div>
+                        </div>
+                        <div id="patternForm">
+                            <div class="field">
+                                <label for="patternExample">Your example</label>
+                                <input type="text" id="patternExample" inputmode="numeric" maxlength="120" autocomplete="off"
+                                    placeholder="e.g. 2, 5, 11, 23, 47" oninput="patternTyped()">
+                            </div>
+                            <div id="patternFound" aria-live="polite"></div>
+                            <button class="link" id="patternManual" onclick="chooseLogicByHand()">Or choose the logic myself</button>
+                            <div id="patternDetails" hidden></div>
+                        </div>
                         <p id="aiMissing" class="message" hidden>To use this, the server needs a Claude API key: set ANTHROPIC_API_KEY and
                             CLAUDE_MODEL where the tool is hosted. Everything else works without it.</p>
                         <div id="aiForm">
                             <div class="field">
-                                <label for="aiRequest">Question or description</label>
+                                <label for="aiRequest">Example question, or a description</label>
                                 <textarea id="aiRequest" rows="3" maxlength="4000"
                                     placeholder="e.g. A car travels 240 km in 4 hours. How far does it go in 7 hours at the same speed?"></textarea>
                             </div>
+                            <div class="field">
+                                <label for="aiLogic">Logic: how is it solved? <span class="hint">(optional)</span></label>
+                                <textarea id="aiLogic" rows="2" maxlength="2000"
+                                    placeholder="e.g. First find the speed: distance ÷ time. Then multiply the speed by the new time."></textarea>
+                            </div>
                             <div class="row">
+                                <div class="field grow">
+                                    <label for="aiAnswer">Right answer to your example <span class="hint">(optional)</span></label>
+                                    <input type="text" id="aiAnswer" maxlength="100" placeholder="e.g. 420 km">
+                                </div>
                                 <div class="field grow">
                                     <label for="aiConcept">Concept</label>
                                     <select id="aiConcept" onchange="aiConceptChanged()"></select>
@@ -185,6 +218,35 @@
             </div>
         </div>
     </main>
+
+    <!-- A new set -->
+    <dialog class="picker" id="setDialog" aria-labelledby="setDialogTitle">
+        <h2 id="setDialogTitle">New set</h2>
+        <div class="choices">
+            <button class="choice" data-kind="new" onclick="chooseKind('new')">
+                <span class="sheets new" aria-hidden="true"><i></i></span>
+                <span><b>All new questions</b><span class="hint">Same question types, new names and numbers. Nothing repeats from your other sets.</span></span>
+            </button>
+            <button class="choice" id="mixChoice" data-kind="mix" onclick="chooseKind('mix')">
+                <span class="sheets" aria-hidden="true"><i></i><i></i><i></i></span>
+                <span><b>Mix of my sets</b><span class="hint" id="mixHint"></span></span>
+            </button>
+        </div>
+        <fieldset id="mixFromField">
+            <legend>Take questions from</legend>
+            <div class="chips" id="mixFrom"></div>
+        </fieldset>
+        <div class="stepper">
+            <span id="setsToAddLabel">How many sets</span>
+            <button class="icon" aria-label="Fewer" onclick="changeSetsToAdd(-1)">−</button>
+            <output id="setsToAdd" aria-labelledby="setsToAddLabel">1</output>
+            <button class="icon" aria-label="More" onclick="changeSetsToAdd(1)">+</button>
+        </div>
+        <div class="actions end">
+            <button onclick="document.getElementById('setDialog').close()">Cancel</button>
+            <button class="primary" id="makeSetBtn" onclick="makeNewSets()"></button>
+        </div>
+    </dialog>
 
     <!-- Add or swap a question -->
     <dialog class="picker" id="picker" aria-labelledby="pickerTitle">
@@ -256,6 +318,7 @@
 
     <script src="script.js"></script>
     <script src="papers.js"></script>
+    <script src="sets.js"></script>
     <script src="picker.js"></script>
     <script src="blueprint.js"></script>
     <script src="types.js"></script>

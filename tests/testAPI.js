@@ -174,13 +174,33 @@ async function runAll() {
     for (const lang of ['xx', undefined, '__proto__']) {
         check(`Translate to ${lang} → 400`, (await apiPost('/api/papers/translate', { lang, questions: made.sets[0].questions.map(small) })).status === 400);
     }
-    for (const sets of [0, 11, 1.5, 'two']) {
+    for (const sets of [0, 27, 1.5, 'two']) {
         check(`sets: ${sets} → 400`, (await apiPost('/api/papers/generate', { school: 'SOP', sets })).status === 400);
     }
     for (const questions of [undefined, [], [{}], [null], [{ concept: 'x', source: { typeId: '__proto__' } }],
         [{ concept: 'x', source: { ...made.sets[0].questions[0].source, difficulty: 'constructor' } }]]) {
         check('Bad variation request → 400', (await apiPost('/api/papers/variation', { questions })).status === 400);
     }
+
+    const forCheck = sets => sets.map(s => ({ ...s, questions: s.questions.map(small) }));
+    const checked = await apiPost('/api/papers/check', { sets: forCheck(made.sets) });
+    check('Check → 200, a new paper has no problems, every question has its working', checked.status === 200
+        && checked.data.sets.flat().length === 48 && checked.data.sets.flat().every(q => !q.problems.length && q.working.length));
+    const twice = await apiPost('/api/papers/check', { sets: forCheck([made.sets[0], { ...made.sets[0], name: 'D' }]) });
+    check('Check finds repeats, and names the set', /in Set A/.test(twice.data.sets[1][0].problems[0]));
+    const mixed = await apiPost('/api/papers/mix', { sets: made.sets.map(s => s.questions.map(small)) });
+    check('Mix → 200, every question from the set it names', mixed.status === 200 && mixed.data.questions.length === 16
+        && mixed.data.questions.every((q, i) => q.question === made.sets[mixed.data.from[i]].questions[i].question));
+    const some = made.sets[0].questions.map(small);
+    for (const body of [{}, { sets: [some] }, { sets: [some, some.slice(1)] }, { sets: [some, [{}]] }, { sets: Array(27).fill(some) }, { sets: [some, some], mixes: 'x' }]) {
+        check('Bad mix request → 400', (await apiPost('/api/papers/mix', body)).status === 400);
+    }
+    for (const sets of [undefined, [], [null], [{ questions: [] }], [{ questions: [{}] }]]) {
+        check('Bad check request → 400', (await apiPost('/api/papers/check', { sets })).status === 400);
+    }
+    const big = await apiPost('/api/papers/generate', { school: 'SOB', sets: 26 });
+    const bigCheck = await apiPost('/api/papers/check', { sets: forCheck(big.data.sets) });
+    check('26 sets: made and checked, no problem', big.data.sets[25].name === 'Z' && bigCheck.data.sets.flat().every(q => !q.problems.length));
 
     // ── Paper generation errors ─────────────────────────────────────────────
     console.log('\n=== 15. POST /api/papers/generate (errors) ===');

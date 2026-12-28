@@ -1,7 +1,7 @@
 // Tests for blueprints, sets and variations.   Run: npm run test:papers
 
 const assert = require('assert');
-const { checkBlueprint, planOf, makeSets, varySet, canVary } = require('../engine/papers');
+const { checkBlueprint, planOf, makeSets, varySet, mixSets, auditPaper, canVary, MAX_SETS } = require('../engine/papers');
 const { signatureOf, solve } = require('../engine');
 const { getType } = require('../engine/registry');
 const { schoolRuleMap } = require('../data/schoolConfigs.json');
@@ -11,13 +11,13 @@ function test(name, fn) {
     try { fn(); passed++; console.log(`  ✅ ${name}`); }
     catch (err) { failed++; console.log(`  ❌ ${name}\n     ${err.message}`); }
 }
-const signatures = questions => questions.map(q => signatureOf(q.source));
+const signatures = questions => questions.map(q => signatureOf(getType(q.source.typeId), q.source));
 
 for (const [school, blueprint] of Object.entries(schoolRuleMap)) {
-    test(`${school}: 10 sets, alike in structure, no question twice`, () => {
+    test(`${school}: 26 sets, alike in structure, no question twice, every check passed`, () => {
         assert.deepStrictEqual(checkBlueprint(blueprint), []);
-        for (let run = 0; run < 10; run++) {
-            const sets = makeSets(blueprint, 10);
+        for (let run = 0; run < 3; run++) {
+            const sets = makeSets(blueprint, MAX_SETS);
             const plan = planOf(blueprint);
             for (const { questions } of sets) {
                 assert.deepStrictEqual(questions.map(q => [q.concept, q.difficulty, q.ruleId]), plan.map(p => [p.concept, p.difficulty, p.ruleId]));
@@ -35,6 +35,7 @@ for (const [school, blueprint] of Object.entries(schoolRuleMap)) {
             }
             const all = sets.flatMap(s => signatures(s.questions));
             assert.strictEqual(new Set(all).size, all.length);
+            assert.deepStrictEqual(auditPaper(sets).flat().flatMap(q => q.problems), []);
         }
     });
 }
@@ -54,6 +55,53 @@ test('a type with few questions still gives full sets', () => {
     const blueprint = { 'number patterns': { slots: [{ ruleId: 'perfect_squares', difficulty: 'medium', count: 6 }] } };
     const sets = makeSets(blueprint, 10);
     for (const { questions } of sets) assert.strictEqual(new Set(signatures(questions)).size, 6);
+});
+
+for (const [school, blueprint] of Object.entries(schoolRuleMap)) {
+    test(`${school}: a mix keeps the structure and takes evenly from every set`, () => {
+        for (const count of [2, 3, 4, 7]) {
+            const sets = makeSets(blueprint, count).map(s => s.questions);
+            const mixes = [];
+            for (let n = 0; n < Math.min(count, 4); n++) {
+                const { questions, from } = mixSets(sets, mixes);
+                questions.forEach((q, i) => {
+                    assert.strictEqual(q.question, sets[from[i]][i].question);
+                    assert.strictEqual(q.ruleId, sets[0][i].ruleId);
+                });
+                const share = sets.map((_, s) => from.filter(x => x === s).length);
+                assert(Math.max(...share) - Math.min(...share) <= 1, `uneven: ${share}`);
+                assert.strictEqual(new Set(signatures(questions)).size, questions.length);
+                for (const m of mixes) {
+                    const same = m.filter((q, i) => q.question === questions[i].question).length;
+                    assert(same < questions.length * 0.7, `${same} of ${questions.length} shared with another mix (${count} sets)`);
+                }
+                mixes.push(questions);
+            }
+            const paper = [...sets.map(questions => ({ questions })), ...mixes.map(questions => ({ questions, mix: true }))];
+            assert.deepStrictEqual(auditPaper(paper).flat().flatMap(q => q.problems), []);
+        }
+    });
+}
+
+test('the check of a paper finds what is wrong', () => {
+    const copy = v => JSON.parse(JSON.stringify(v));
+    const sets = makeSets(schoolRuleMap.SOB, 2);
+    const problems = edit => { const s = copy(sets); edit(s); return auditPaper(s).flat().flatMap(q => q.problems).join(); };
+    assert.strictEqual(problems(() => {}), '');
+    assert.match(problems(s => { s[1].questions[3] = s[0].questions[3]; }), /The same question as Q4 in Set A/);
+    assert.strictEqual(problems(s => { s[1].questions[3] = s[0].questions[3]; s[1].mix = true; }), '');
+    assert.match(problems(s => { s[1].questions[3] = s[1].questions[2]; }), /as Q3 in this set/);
+    assert.match(problems(s => { const q = s[0].questions[0].source; q.correct = (q.correct + 1) % 4; }), /not the right one/);
+    assert.match(problems(s => { const q = s[0].questions[0].source; q.options[(q.correct + 1) % 4] = q.options[q.correct]; }), /options are the same/);
+    // 1230 at 5% is 61.5 a year, although two years give a whole number
+    const amount = s => s[0].questions.find(q => q.ruleId === 'si_find_amount').source;
+    assert.match(problems(s => { const q = amount(s); Object.assign(q.values, { principal: 1230, rate: 5, time: 2 }); q.options[q.correct] = { value: 1353 }; }), /fraction or decimal/);
+});
+
+test('a pattern never offers the answer of a second logic', () => {
+    // 4, 12 in 5, 4, 10, 12, 20 may go on with 36 (times 3) or 20 (add 8)
+    const blueprint = { 'number patterns': { slots: [{ ruleId: 'alternating_multiplier', difficulty: 'hard', count: 20 }] } };
+    for (let i = 0; i < 5; i++) assert.deepStrictEqual(auditPaper(makeSets(blueprint, 3)).flat().flatMap(q => q.problems), []);
 });
 
 test('bad blueprints are explained', () => {

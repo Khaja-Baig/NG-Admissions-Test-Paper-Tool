@@ -5,6 +5,7 @@
 // four are then chosen so that the right answer does not stand out.
 
 const { evaluate } = require('./expression');
+const { otherNexts } = require('./patterns');
 
 const toFields = (spec, scope) => {
     const fields = spec !== null && typeof spec === 'object' ? spec : { value: spec };
@@ -54,7 +55,11 @@ function tellCount(option, others, looks = new Map([option, ...others].map(o => 
 function buildOptions(type, scope, answer, rng) {
     const wrongScope = { ...scope, ans: 'value' in answer && Object.keys(answer).length === 1 ? answer.value : answer };
 
+    // A pattern may have a second logic: its answer must not be an option
+    const alsoFits = Array.isArray(scope.sequence) ? otherNexts(scope.sequence, answer.value) : [];
+
     const isUsable = option => {
+        if (alsoFits.includes(option.value)) return false;
         const numbersOk = Object.entries(option).every(([k, v]) =>
             typeof v !== 'number' || (Number.isFinite(v) && v > 0 && (Number.isInteger(v) || !Number.isInteger(answer[k]))));
         if (!numbersOk) return false;

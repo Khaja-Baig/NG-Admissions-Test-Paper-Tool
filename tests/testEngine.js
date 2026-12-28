@@ -149,7 +149,7 @@ test('does not repeat questions already used', () => {
     const type = getType('perfect_squares');
     const avoid = new Set();
     for (let i = 0; i < 20; i++) {
-        const s = signatureOf(generate(type, { avoid }));
+        const s = signatureOf(type, generate(type, { avoid }));
         assert(!avoid.has(s));
         avoid.add(s);
     }
@@ -217,7 +217,7 @@ test('{name.text} is the same as {name}, in every language', () => {
 test('mistakes in a question type are reported', () => {
     assert.match(checkType({ ...sample, answer: 'speeed * hours' })[0], /speeed/);
     assert.match(checkType({ ...sample, conditions: ['1 == 2'] })[0], /limits are too tight/);
-    assert.match(checkType({ ...sample, option: { en: 'km' } })[0], /look the same/);
+    assert.match(checkType({ ...sample, option: { en: 'km' } })[0], /options are the same/i);
     assert.match(checkType({ ...sample, answer: undefined })[0], /"answer" is missing/);
 });
 

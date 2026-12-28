@@ -19,6 +19,8 @@
 //   POST /api/papers/generate           — generate a full paper  { school, sets }
 //   POST /api/papers/translate          — another language       { questions, lang }
 //   POST /api/papers/variation          — new names and numbers  { questions, others }
+//   POST /api/papers/mix                — a set from other sets  { sets, mixes }
+//   POST /api/papers/check              — repeats, answers, whole numbers  { sets }
 //
 // ============================================================================
 
@@ -34,8 +36,9 @@ const logger = require('./logger');
 // --- Question engine ---
 const { getType, listTypes, isAdded, listAdded, setAdded } = require('../engine/registry');
 const { generate, signatureOf } = require('../engine');
-const { checkBlueprint, planOf, present, makeSets, varySet, translateSet, canVary, MAX_QUESTIONS, MAX_SETS } = require('../engine/papers');
+const { checkBlueprint, planOf, present, makeSets, varySet, mixSets, auditPaper, translateSet, canVary, MAX_QUESTIONS, MAX_SETS } = require('../engine/papers');
 const translations = require('../data/translations.json');
+const { findLogic, listLogics } = require('../engine/patterns');
 const typeJobs = require('./typeJobs');
 const claude = require('./claude');
 
@@ -59,7 +62,7 @@ app.use(cors({
     origin: corsOrigin === '*' ? true : corsOrigin.split(',').map(s => s.trim())
 }));
 
-app.use(express.json({ limit: '1mb' }));
+app.use(express.json({ limit: '3mb' })); // 26 sets of 60 questions
 
 // ── Rate limiting ───────────────────────────────────────────────────────────
 const windowMs = parseInt(process.env.RATE_LIMIT_WINDOW_MS, 10) || 15 * 60 * 1000;
@@ -110,7 +113,7 @@ app.use((req, res, next) => {
 
 // ── Static files (serve the browser app) ────────────────────────────────────
 // Only these files: the folder also holds server code and may hold private keys
-const BROWSER_FILES = ['app.html', 'styles.css', 'script.js', 'papers.js', 'picker.js', 'blueprint.js', 'types.js', 'print.js'];
+const BROWSER_FILES = ['app.html', 'styles.css', 'script.js', 'papers.js', 'sets.js', 'picker.js', 'blueprint.js', 'types.js', 'print.js'];
 app.get(BROWSER_FILES.map(f => `/${f}`), (req, res) => {
     res.sendFile(path.join(__dirname, '..', path.basename(req.path)));
 });
@@ -217,7 +220,8 @@ app.get('/api/rules', (req, res) => {
         gradeLevel: r.gradeLevel,
         answerType: answerTypeOf(r),
         difficulties: Object.keys(r.difficulties),
-        added: isAdded(r.id)
+        added: isAdded(r.id),
+        own: Boolean(r.logic)
     }));
     res.json({ rules });
 });
@@ -309,7 +313,7 @@ app.post('/api/rules/:id/generate-batch', generateLimiter, (req, res) => {
     try {
         while (questions.length < n) {
             const question = generate(rule, { difficulty: diffKey, avoid: used });
-            used.add(signatureOf(question));
+            used.add(signatureOf(rule, question));
             questions.push(present(rule, question));
         }
     } catch (err) {
@@ -442,6 +446,45 @@ app.post('/api/papers/variation', generateLimiter, (req, res) => {
     }
     try {
         res.json({ questions: varySet(questions, others) });
+    } catch (err) {
+        res.status(400).json({ error: err.message });
+    }
+});
+
+const isSet = questions => Array.isArray(questions) && questions.length > 0 && questions.length <= MAX_QUESTIONS && questions.every(canVary);
+
+/**
+ * POST /api/papers/mix
+ * Body: { sets: [[{ concept, source }]], mixes: [[...]] }
+ *
+ * Returns { questions, from }: a new set that takes each question from one of the
+ * sets, and which set each one came from. "mixes" are earlier ones to differ from.
+ */
+app.post('/api/papers/mix', generateLimiter, (req, res) => {
+    const { sets, mixes = [] } = req.body || {};
+    const ok = Array.isArray(sets) && Array.isArray(mixes) && sets.length >= 2 && sets.length + mixes.length <= MAX_SETS
+        && [...sets, ...mixes].every(isSet) && [...sets, ...mixes].every(s => s.length === sets[0].length);
+    if (!ok) return res.status(400).json({ error: 'A mix needs at least two sets with the same number of questions' });
+    try {
+        res.json(mixSets(sets, mixes));
+    } catch (err) {
+        res.status(400).json({ error: err.message });
+    }
+});
+
+/**
+ * POST /api/papers/check
+ * Body: { sets: [{ name, questions: [{ concept, source }], mix? }] }
+ *
+ * Returns { sets: [[{ problems, working }]] }, one entry for each question.
+ */
+app.post('/api/papers/check', (req, res) => {
+    const { sets } = req.body || {};
+    if (!Array.isArray(sets) || !sets.length || sets.length > MAX_SETS || !sets.every(s => s && isSet(s.questions))) {
+        return res.status(400).json({ error: 'This paper cannot be checked' });
+    }
+    try {
+        res.json({ sets: auditPaper(sets) });
     } catch (err) {
         res.status(400).json({ error: err.message });
     }
@@ -620,24 +663,55 @@ const badText = (text, max) => typeof text !== 'string' || !text.trim() || text.
 
 /**
  * POST /api/admin/question-types/drafts
- * Body: { request, concept } to start, or { request, from } to change a draft.
+ * Body: { request, concept, logic?, rightAnswer? } to start, or { request, from } to change a draft.
  * "concept" is a concept key or the name of a new concept.
  */
 app.post('/api/admin/question-types/drafts', verifyAdmin, aiLimiter, (req, res) => {
-    const { request, concept, from } = req.body || {};
+    const { request, concept, from, logic = '', rightAnswer = '' } = req.body || {};
     if (!claude.isReady()) {
         return res.status(503).json({ error: 'This needs a Claude API key on the server (ANTHROPIC_API_KEY and CLAUDE_MODEL).' });
     }
     if (badText(request, 4000)) return res.status(400).json({ error: 'Describe the question, or paste a sample, in up to 4000 letters.' });
+    if (typeof logic !== 'string' || logic.length > 2000 || typeof rightAnswer !== 'string' || rightAnswer.length > 100) {
+        return res.status(400).json({ error: 'Keep the logic under 2000 letters and the answer under 100.' });
+    }
     if (!from && (badText(concept, 60) || !/^[\p{L}\p{N} ,&'()-]+$/u.test(concept))) {
         return res.status(400).json({ error: 'Choose a concept, or give a new one a short name.' });
     }
     try {
         const key = from ? undefined : concept.trim().toLowerCase().replace(/\s+/g, ' ');
         const isNewConcept = !listTypes().some(t => t.concept === key);
-        res.status(202).json({ job: typeJobs.start({ request: request.trim(), concept: key, isNewConcept, from }) });
+        res.status(202).json({ job: typeJobs.start({ request: request.trim(), concept: key, isNewConcept, from, logic: logic.trim(), rightAnswer: rightAnswer.trim() }) });
     } catch (err) {
         res.status(409).json({ error: err.message });
+    }
+});
+
+/**
+ * POST /api/admin/patterns/find
+ * Body: { terms: [2, 5, 11, 23] }
+ * Finds the logic of a number pattern, without AI. Also lists every logic there is.
+ */
+app.post('/api/admin/patterns/find', verifyAdmin, (req, res) => {
+    const { terms = [] } = req.body || {};
+    if (!Array.isArray(terms) || terms.length > 12 || !terms.every(t => Number.isInteger(t) && Math.abs(t) < 1e6)) {
+        return res.status(400).json({ error: 'Write up to 12 whole numbers, with commas between them.' });
+    }
+    res.json({ found: findLogic(terms), logics: listLogics() });
+});
+
+/**
+ * POST /api/admin/patterns
+ * Body: { logic: { id, ops? }, limits: { start: [1, 10] }, shown, level, name? }
+ * Makes a draft question type from a logic. It is approved like the ones from Claude.
+ */
+app.post('/api/admin/patterns', verifyAdmin, (req, res) => {
+    const { name = '' } = req.body || {};
+    try {
+        if (typeof name !== 'string' || name.length > 80) throw new Error('Keep the name under 80 letters.');
+        res.status(201).json({ job: typeJobs.startOwn({ ...req.body, name: name.trim() }) });
+    } catch (err) {
+        res.status(400).json({ error: err.message });
     }
 });
 

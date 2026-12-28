@@ -12,8 +12,13 @@
       "hard":   { "start": { "int": [5, 100] }, "difference": { "int": [7, 15] }, "length": { "int": [5, 7], "keep": true } }
     },
     "variables": {},
-    "derive": { "sequence": "list(i, 0, length - 1, start + i * difference)" },
+    "derive": {
+      "sequence": "list(i, 0, length - 1, start + i * difference)",
+      "lastTerm": "start + (length - 1) * difference",
+      "termBefore": "lastTerm - difference"
+    },
     "answer": "start + length * difference",
+    "steps": { "gap": "lastTerm - termBefore", "next": "lastTerm + gap" },
     "mistakes": ["ans + difference", "ans + 1", "ans - 1", "ans + 3", "ans - 2", "ans + 5"],
     "contexts": [{ "text": { "en": "What will be the next term in the pattern?\n{sequence}, ___", "hi": "इस पैटर्न में अगली संख्या क्या होगी?\n{sequence}, ___", "mr": "या पॅटर्नमध्ये पुढची संख्या कोणती असेल?\n{sequence}, ___" } }],
     "option": { "en": "{value}", "hi": "{value}", "mr": "{value}" }
@@ -34,9 +39,12 @@
     },
     "derive": {
       "sequence": "list(i, 0, length - 1, start + i * firstDifference + growth * i * (i - 1) / 2)",
-      "lastDifference": "firstDifference + growth * (length - 2)"
+      "lastDifference": "firstDifference + growth * (length - 2)",
+      "lastTerm": "start + (length - 1) * firstDifference + growth * (length - 1) * (length - 2) / 2",
+      "termBefore": "lastTerm - lastDifference"
     },
     "answer": "start + length * firstDifference + growth * length * (length - 1) / 2",
+    "steps": { "lastGap": "lastTerm - termBefore", "nextGap": "lastGap + growth", "next": "lastTerm + nextGap" },
     "mistakes": ["ans - growth", "ans + growth", "ans - growth + 1", "ans - 1", "ans - lastDifference + firstDifference", "ans + 1", "ans + 4"],
     "contexts": [{ "text": { "en": "What will be the next term in the pattern?\n{sequence}, ___", "hi": "इस पैटर्न में अगली संख्या क्या होगी?\n{sequence}, ___", "mr": "या पॅटर्नमध्ये पुढची संख्या कोणती असेल?\n{sequence}, ___" } }],
     "option": { "en": "{value}", "hi": "{value}", "mr": "{value}" }
@@ -49,12 +57,13 @@
     "tags": ["squares", "sequence", "pattern"],
     "gradeLevel": "5-7",
     "difficulties": { "medium": {} },
-    "variables": { "startBase": { "int": [1, 12] }, "length": { "int": [4, 5], "keep": true } },
+    "variables": { "startBase": { "int": [1, 12], "more": [13, 22] }, "length": { "int": [4, 5], "keep": true } },
     "derive": {
       "sequence": "list(i, 0, length - 1, (startBase + i) ^ 2)",
       "next": "startBase + length"
     },
     "answer": "next ^ 2",
+    "steps": { "result": "next * next" },
     "mistakes": ["(next + 1) ^ 2", "ans - 2", "ans - 1", "ans - 9", "ans + 5", "ans + 10", "ans + 2"],
     "contexts": [{ "text": { "en": "What will be the next term in the pattern?\n{sequence}, ___", "hi": "इस पैटर्न में अगली संख्या क्या होगी?\n{sequence}, ___", "mr": "या पॅटर्नमध्ये पुढची संख्या कोणती असेल?\n{sequence}, ___" } }],
     "option": { "en": "{value}", "hi": "{value}", "mr": "{value}" }
@@ -68,9 +77,10 @@
     "gradeLevel": "6-8",
     "difficulties": { "hard": {} },
     "variables": { "x1": { "int": [2, 15] }, "x2": { "int": [2, 12] } },
-    "derive": { "sequence": "list(i, 0, 4, i % 2 == 0 ? x1 * 2 ^ (i / 2) : x2 * 3 ^ ((i - 1) / 2))" },
+    "derive": { "sequence": "list(i, 0, 4, i % 2 == 0 ? x1 * 2 ^ (i / 2) : x2 * 3 ^ ((i - 1) / 2))", "secondTerm": "x2 * 3" },
     "conditions": ["x1 != x2"],
     "answer": "x2 * 9",
+    "steps": { "times": "secondTerm / x2", "result": "secondTerm * times" },
     "mistakes": ["x2 * 6", "x1 * 8", "x1 * 4 + x2", "x2 * 12", "x2 * 9 + x2", "x1 * 12"],
     "contexts": [{ "text": { "en": "What will be the next term in the pattern?\n{sequence}, ___", "hi": "इस पैटर्न में अगली संख्या क्या होगी?\n{sequence}, ___", "mr": "या पॅटर्नमध्ये पुढची संख्या कोणती असेल?\n{sequence}, ___" } }],
     "option": { "en": "{value}", "hi": "{value}", "mr": "{value}" }

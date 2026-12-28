@@ -138,6 +138,13 @@ function escapeHtml(text) {
     return String(text ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 }
 
+// Each concept has its own soft colour, the same everywhere in the tool
+const CONCEPT_COLOURS = ['#dba45c', '#7ba7c4', '#94b58a', '#b795bd', '#d6917f', '#74b3a5', '#9d9ccf', '#c4a383'];
+const colourOf = concept => {
+    const at = [...new Set(questionTypes.map(t => t.concept))].indexOf(concept);
+    return `--c: ${CONCEPT_COLOURS[Math.max(0, at) % CONCEPT_COLOURS.length]}`;
+};
+
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 // ---- A question, wherever it is shown ----

@@ -178,4 +178,29 @@ function evaluate(src, scope) {
     return run(cache.get(src), scope);
 }
 
-module.exports = { evaluate, parse };
+const SIGNS = { '*': '×', '/': '÷', '-': '−' };
+
+/**
+ * A calculation written out with its numbers: "6000 × 12 ÷ 100".
+ * "whole" is false when a division on the way does not come out even.
+ */
+function explain(src, scope) {
+    let whole = true;
+    const write = node => {
+        if (node.kind === 'if') return write(run(node.test, scope) ? node.yes : node.no);
+        const value = run(node, scope);
+        if (node.kind !== 'binary' || !SIGNS[node.op] && node.op !== '+') return { text: String(value), power: 9 };
+        const power = BINARY[node.op];
+        const left = write(node.left);
+        const right = write(node.right);
+        if (!Number.isInteger(value)) whole = false;
+        return {
+            text: `${left.power < power ? `(${left.text})` : left.text} ${SIGNS[node.op] || node.op} ${right.power <= power ? `(${right.text})` : right.text}`,
+            power
+        };
+    };
+    const { text } = write(parse(src));
+    return { text, value: evaluate(src, scope), whole };
+}
+
+module.exports = { evaluate, parse, explain };

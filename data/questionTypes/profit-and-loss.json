@@ -16,6 +16,7 @@
     "derive": { "type": "sellingPrice > costPrice ? 'profit' : 'loss'", "other": "sellingPrice > costPrice ? 'loss' : 'profit'" },
     "conditions": ["abs(sellingPrice - costPrice) >= 5"],
     "answer": { "kind": "type", "value": "abs(sellingPrice - costPrice)" },
+    "steps": { "result": "type == 'profit' ? sellingPrice - costPrice : costPrice - sellingPrice" },
     "mistakes": [
       { "kind": "other", "value": "ans.value" },
       { "kind": "type", "value": "costPrice + sellingPrice" },
@@ -44,6 +45,7 @@
     },
     "conditions": ["costPrice > targetProfit"],
     "answer": "costPrice + targetProfit",
+    "steps": { "result": "costPrice + targetProfit" },
     "mistakes": ["costPrice - targetProfit", "costPrice", "targetProfit", "ans + 10", "ans - 10", "ans + 100"],
     "contexts": [{ "text": { "en": "{name} buys a {item} for ₹{costPrice}.\n{name.He} wants to make an exact profit of ₹{targetProfit}.\nAt what price should {name.he} sell the {item}?", "hi": "{name} एक {item} ₹{costPrice} में {name.female ? 'खरीदती' : 'खरीदता'} है।\nवह ठीक ₹{targetProfit} का लाभ कमाना {name.female ? 'चाहती' : 'चाहता'} है।\nउसे यह सामान कितने रुपये में बेचना चाहिए?", "mr": "{name} एक {item} ₹{costPrice} ला विकत {name.female ? 'घेते' : 'घेतो'}.\n{name.female ? 'तिला' : 'त्याला'} बरोबर ₹{targetProfit} नफा मिळवायचा आहे.\n{name.female ? 'तिने' : 'त्याने'} ही वस्तू किती रुपयांना विकावी?" } }],
     "option": { "en": "₹{value}", "hi": "₹{value}", "mr": "₹{value}" }
@@ -69,6 +71,7 @@
     },
     "conditions": ["abs(totalSelling - totalCost) >= 5"],
     "answer": { "kind": "type", "value": "abs(totalSelling - totalCost)" },
+    "steps": { "cost": "quantity * costPerUnit", "result": "type == 'profit' ? totalSelling - cost : cost - totalSelling" },
     "mistakes": [
       { "kind": "other", "value": "ans.value" },
       { "kind": "type", "value": "totalCost" },
@@ -106,6 +109,7 @@
     },
     "conditions": ["sellingPrice1 != sellingPrice2", "abs(totalSelling - totalCost) >= 5"],
     "answer": { "kind": "type", "value": "abs(totalSelling - totalCost)" },
+    "steps": { "cost": "totalItems * costPerUnit", "first": "soldCount * sellingPrice1", "rest": "remainingCount * sellingPrice2", "sales": "first + rest", "result": "type == 'profit' ? sales - cost : cost - sales" },
     "mistakes": [
       { "kind": "other", "value": "ans.value" },
       { "kind": "sellingPrice1 > costPerUnit ? 'profit' : 'loss'", "value": "abs(soldCount * (sellingPrice1 - costPerUnit))" },

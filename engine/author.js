@@ -11,7 +11,8 @@
 
 const WORDS = require('../data/words.json');
 const pools = require('../data/pools.json');
-const { checkType, generate, render } = require('./index');
+const { checkType, generate, render, answerText, auditQuestion } = require('./index');
+const { makeType } = require('./patterns');
 const { getType } = require('./registry');
 
 const LANGUAGES = ['en', 'hi', 'mr'];
@@ -19,7 +20,7 @@ const LANGUAGE_NAMES = { en: 'English', hi: 'Hindi', mr: 'Marathi' };
 const LEVELS = ['easy', 'medium', 'hard'];
 const MAX_DRAFTS = 3;
 const SAMPLES_TO_SOLVE = 9;
-const FIELDS = ['name', 'description', 'difficulties', 'variables', 'derive', 'conditions', 'answer', 'mistakes',
+const FIELDS = ['name', 'description', 'difficulties', 'variables', 'derive', 'conditions', 'answer', 'steps', 'decimals', 'mistakes',
     'optionLimit', 'alsoCorrectWhen', 'contexts', 'option', 'words'];
 
 // ── What Claude is told ─────────────────────────────────────────────────────
@@ -45,6 +46,8 @@ A question type is JSON data. Our program picks the values, works out the answer
 - derive: values worked out from the variables, in order: { "left": "total - used" }.
 - conditions: formulas that must all be true. "ans" is the answer. Use them to keep numbers realistic and answers clean, for example "isInt(ans)".
 - answer: one formula. For an answer with several parts, an object of formulas: { "kind": "profit ? 'Profit' : 'Loss'", "amount": "abs(sp - cp)" }.
+- steps: how a student works out the answer on paper, in order, as named formulas: { "oneYear": "principal * rate / 100", "allYears": "oneYear * time", "result": "principal + allYears" }. A step may use the names of earlier steps, but not "answer" or "ans". Start from the numbers in the question text. The last step must give the answer (its number). "answer" cannot use the names of steps. Every step must come out as a whole number above zero: add conditions that make sure of it. Use + - * / only, no functions.
+- decimals: true only when the request is about decimals or fractions. Otherwise every number in the question, the steps and the answer must be whole.
 - mistakes: 3 to 6 answers a student would get by a common error, written like "answer". They become the wrong options. One that repeats the answer or another option, is not above zero, or is a decimal when the answer is whole, is left out by itself, and numbers near the answer fill the gaps.
 - optionLimit: optional formula every wrong option must meet, for example "value < 100".
 - alsoCorrectWhen: optional formula that is true when a wrong option would in fact also be right.
@@ -66,7 +69,9 @@ Use \\n between sentences that should start on a new line, with the question its
 
 # Rules
 
-- The answer and every option must be numbers above zero, or words. Decimals must be short; prefer whole answers.
+- The answer and every option must be numbers above zero, or words.
+- When the request gives the logic, the steps must follow it exactly.
+- A pattern whose numbers depend on the one before: write each in derive, { "t1": "start", "t2": "t1 * 2 + 1", "t3": "t2 * 2 + 1" }, and show them in the text.
 - The question must be answerable from its text alone, with no picture, table or outside fact.
 - Say everything the solver needs: which quantity, which unit, simple or compound, per person or in total.
 - Write simple sentences. Use everyday Indian things, names from the pool, ₹, and realistic prices, ages and amounts.
@@ -90,6 +95,7 @@ ${example('pl_simple_cp_sp')}
 # Reply
 
 Reply with one JSON object and nothing else: { "type": { ... } }.
+When you are told the right answer to the sample question, add "sampleValues": the values of the variables that give exactly that sample, for example { "total": 40, "fresh": 30 }. The program uses them to see that your formula gives the same answer. Give the numbers and words that the formulas use; a person from the pool can be left out.
 When you are told that the concept is new, add its title and a short explanation for students, which is printed above its questions (3 to 6 short lines of plain text, without markup; a small worked example with other numbers is welcome): { "type": ..., "conceptInfo": { "title": { "en", "hi", "mr" }, "explanation": { "en": ["..."], "hi": ["..."], "mr": ["..."] } } }.
 If the request cannot be made in this format, or it is not a question for a school test, reply { "cannot": "the reason, in one or two simple English sentences" }.`;
 
@@ -122,7 +128,7 @@ const numbersIn = text => (text.match(/\d+(?:\.\d+)?/g) || []).sort().join(' ');
 
 function shapeProblems(type) {
     const problems = [];
-    for (const field of ['variables', 'difficulties', 'derive', 'words', 'option']) {
+    for (const field of ['variables', 'difficulties', 'derive', 'steps', 'words', 'option']) {
         if (type[field] !== undefined && !isObject(type[field])) problems.push(`"${field}" must be an object`);
     }
     for (const field of ['conditions', 'mistakes', 'contexts']) {
@@ -177,6 +183,7 @@ function checkDraft(type) {
     const shape = shapeProblems(type);
     if (shape.length) return shape;
     const problems = checkType(type, { samples: 60, maxMs: 6000 });
+    if (!isObject(type.steps) || !Object.keys(type.steps).length) problems.push('"steps" is missing: write how the answer is worked out');
     if (problems.length) return problems;
     try {
         for (const q of sampleQuestions(type, 60, 1)) {
@@ -200,6 +207,21 @@ function checkDraft(type) {
         problems.push(err.message);
     }
     return problems;
+}
+
+/** Whether the formula gives the answer that the person expects for their own sample. */
+function checkSample(type, values, rightAnswer) {
+    if (!rightAnswer) return [];
+    if (!isObject(values)) return ['"sampleValues" is missing'];
+    let got;
+    try {
+        got = answerText(type, values);
+    } catch (err) {
+        return [`"sampleValues" does not work: ${err.message}`];
+    }
+    const plain = text => numbersIn(text.replace(/(\d),(?=\d)/g, '$1'));
+    const same = plain(rightAnswer) ? plain(got) === plain(rightAnswer) : got.trim().toLowerCase() === rightAnswer.trim().toLowerCase();
+    return same ? [] : [`for the sample question your formula gives "${got}", but the right answer is "${rightAnswer}"`];
 }
 
 function checkConceptInfo(info) {
@@ -245,18 +267,22 @@ const idFrom = name => `${name.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace
  * @param {object} job
  * @param {string} job.request         description or sample question
  * @param {string} job.concept         concept key
+ * @param {string} [job.logic]         how it is solved, in the person's words
+ * @param {string} [job.rightAnswer]   the answer to the sample question
  * @param {boolean} job.isNewConcept   Claude also writes a title and explanation
  * @param {object[]} [job.messages]    the conversation so far, to change an earlier draft
  * @param {Function} ask
  * @param {Function} onStep            told what is happening, in words for the screen
  * @returns {Promise<{ type, notes, solved, drafts, messages }>}
  */
-async function createType({ request, concept, isNewConcept, messages = [] }, ask, onStep = () => {}) {
+async function createType({ request, concept, isNewConcept, logic = '', rightAnswer = '', messages = [] }, ask, onStep = () => {}) {
     const history = [...messages, {
         role: 'user',
         content: messages.length
             ? `The person who checks the questions asks for this change:\n\n${request}\n\nReply with the whole JSON again.`
             : `Concept: ${concept}${isNewConcept ? ' (new)' : ''}\n\nMake a question type from this description or sample question. For a sample, keep its structure, but let names and numbers change.\n\n${request}`
+                + (logic ? `\n\nThe logic, which must be followed:\n${logic}` : '')
+                + (rightAnswer ? `\n\nThe right answer to the sample question: ${rightAnswer}` : '')
     }];
     let problems = [];
 
@@ -281,6 +307,7 @@ async function createType({ request, concept, isNewConcept, messages = [] }, ask
 
             onStep('Trying it out with many different numbers');
             problems = [...(isNewConcept ? checkConceptInfo(type.conceptInfo) : []), ...checkDraft(type)];
+            if (!problems.length) problems = checkSample(type, reply.sampleValues, rightAnswer);
             if (!problems.length) {
                 onStep('A second AI is solving sample questions without seeing the answers');
                 const result = await solveSamples(type, ask);
@@ -301,10 +328,26 @@ async function createType({ request, concept, isNewConcept, messages = [] }, ask
     throw failed;
 }
 
+/** A question type from a person's own number pattern logic, checked like the others. */
+function createPattern(input) {
+    const type = { ...makeType(input), concept: 'number patterns', logic: { id: input.logic.id, ops: input.logic.ops || null } };
+    type.id = idFrom(type.name);
+    const [problem] = checkDraft(type);
+    const few = /only (\d+) different questions/.exec(problem);
+    if (few && Number(few[1]) >= 5) {
+        return { type, notes: [`These limits give only ${few[1]} different questions, so more sets than that will repeat one.`] };
+    }
+    if (few) throw new Error('These limits give too few different questions. Make them wider.');
+    if (/limits are too tight|too hard to find/.test(problem)) throw new Error('These limits do not work with this logic. Use smaller numbers, or make the limits wider.');
+    if (problem) throw new Error(problem);
+    return { type, notes: [] };
+}
+
 /** Examples for a person to check, in every language. */
 function examplesOf(type, count = 4) {
     return sampleQuestions(type, count).map(q => ({
         difficulty: q.difficulty,
+        working: auditQuestion(type, q).working,
         ...Object.fromEntries(LANGUAGES.map(lang => {
             const { text, options, correctLetter } = render(type, q, lang);
             return [lang, { question: text, displayOptions: options, correctLetter }];
@@ -312,4 +355,4 @@ function examplesOf(type, count = 4) {
     }));
 }
 
-module.exports = { createType, checkDraft, examplesOf, writerPrompt, SOLVER_PROMPT };
+module.exports = { createType, createPattern, checkDraft, examplesOf, writerPrompt, SOLVER_PROMPT };

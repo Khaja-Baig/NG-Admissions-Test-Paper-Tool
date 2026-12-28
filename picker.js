@@ -59,8 +59,10 @@ async function loadExample() {
         const { questions } = await postJson(`/api/rules/${id}/generate-batch`, { difficulty, count: 40 });
         if (chosen !== document.getElementById('pickType').value) return; // changed in the meantime
         const { concept } = questionTypes.find(t => t.id === id);
-        const inPaper = new Set(activePaper().sets.flatMap(s => s.questions.map(q => q.question)));
-        pickPool = questions.filter(q => !inPaper.has(q.question)).map(q => ({ ...q, concept, difficulty }));
+        // The same numbers with other names would be the same question again
+        const numbers = q => (q.question.match(/\d+/g) || [q.question]).join();
+        const inPaper = new Set(activePaper().sets.flatMap(s => s.questions.filter(q => q.ruleId === id).map(numbers)));
+        pickPool = questions.filter(q => !inPaper.has(numbers(q))).map(q => ({ ...q, concept, difficulty }));
         pickError(pickPool.length ? '' : 'Every question of this type is in the paper already.');
         showExample();
     } catch (e) {
