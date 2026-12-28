@@ -5,6 +5,7 @@
 // where "Save as PDF" is one of the printers. The browser draws the text, so ₹
 // and Indian scripts come out right.
 //
+// One PDF is one set in one language, or the answer key of all sets.
 // A sheet is a list of blocks (HTML strings). A block is never split over two
 // pages, and a block with "keep" stays on the same page as the next one.
 
@@ -171,58 +172,52 @@ function fitOptions(el) {
     }
 }
 
-/** Uses slightly tighter spacing for every sheet when that saves paper.
- * @returns {number} pages with something on them */
-function layOut(doc, sheets, twoSided) {
+/** Uses slightly tighter spacing when that saves paper.
+ * @returns {number} pages */
+function layOut(doc, sheet) {
     const pagesWith = compact => {
         doc.body.className = compact ? 'compact' : '';
-        return fillPages(doc, sheets, twoSided);
+        return fillPages(doc, sheet);
     };
     const normal = pagesWith(false);
     const tight = pagesWith(true);
     return tight < normal ? tight : pagesWith(false);
 }
 
-/** @returns {number} pages with something on them */
-function fillPages(doc, sheets, twoSided) {
-    let total = 0;
+/** @returns {number} pages */
+function fillPages(doc, { blocks, footer, pageText }) {
     doc.body.innerHTML = '';
-    sheets.forEach(({ blocks, footer, pageText }, sheetIndex) => {
-        const pages = [];
-        const addPage = () => {
-            const page = doc.createElement('div');
-            page.className = 'page';
-            page.innerHTML = '<div class="body"></div>';
-            doc.body.append(page);
-            pages.push(page);
-            return page.firstChild;
-        };
-        let body = addPage();
-        let kept = []; // blocks at the end of the page that must stay with the next one
-        for (const { html, className = '', keep } of blocks) {
-            const el = doc.createElement('div');
-            el.className = `block ${className}`;
-            el.innerHTML = html;
-            body.append(el);
-            fitOptions(el);
-            const bottom = el.lastElementChild.getBoundingClientRect().bottom;
-            if (bottom > body.getBoundingClientRect().bottom && body.children.length > kept.length + 1) {
-                body = addPage();
-                body.append(...kept, el);
-            }
-            kept = keep ? [...kept, el] : [];
+    const pages = [];
+    const addPage = () => {
+        const page = doc.createElement('div');
+        page.className = 'page';
+        page.innerHTML = '<div class="body"></div>';
+        doc.body.append(page);
+        pages.push(page);
+        return page.firstChild;
+    };
+    let body = addPage();
+    let kept = []; // blocks at the end of the page that must stay with the next one
+    for (const { html, className = '', keep } of blocks) {
+        const el = doc.createElement('div');
+        el.className = `block ${className}`;
+        el.innerHTML = html;
+        body.append(el);
+        fitOptions(el);
+        const bottom = el.lastElementChild.getBoundingClientRect().bottom;
+        if (bottom > body.getBoundingClientRect().bottom && body.children.length > kept.length + 1) {
+            body = addPage();
+            body.append(...kept, el);
         }
-        pages.forEach((page, i) => {
-            const foot = doc.createElement('div');
-            foot.className = 'foot';
-            foot.innerHTML = `<span>${printable(footer)}</span><span>${pageText.replace('{page}', i + 1).replace('{pages}', pages.length)}</span>`;
-            page.append(foot);
-        });
-        // So that the next set does not start on the back of this one
-        total += pages.length;
-        if (twoSided && pages.length % 2 && sheetIndex < sheets.length - 1) addPage();
+        kept = keep ? [...kept, el] : [];
+    }
+    pages.forEach((page, i) => {
+        const foot = doc.createElement('div');
+        foot.className = 'foot';
+        foot.innerHTML = `<span>${printable(footer)}</span><span>${pageText.replace('{page}', i + 1).replace('{pages}', pages.length)}</span>`;
+        page.append(foot);
     });
-    return total;
+    return pages.length;
 }
 
 // ---- The heading, kept in this browser ----
@@ -251,11 +246,12 @@ let printView = null; // { title }, the name of the PDF
 
 function openPrint() {
     const paper = activePaper();
-    const tick = (name, value, text, on) =>
-        `<label class="inline"><input type="checkbox" name="${name}" value="${value}" ${on ? 'checked' : ''} onchange="refreshPrintView()"> ${text}</label>`;
-    document.getElementById('printSets').innerHTML = paper.sets.map((s, i) => tick('printSet', i, s.name, true)).join('');
+    const choice = (name, value, text, on) =>
+        `<label class="chip"><input type="radio" name="${name}" value="${value}" ${on ? 'checked' : ''} onchange="refreshPrintView()"><span>${text}</span></label>`;
+    // One PDF is one set in one language; it starts with what was on screen
+    document.getElementById('printSets').innerHTML = paper.sets.map((s, i) => choice('printSet', i, s.name, i === activeSetIndex)).join('');
     document.getElementById('printLangs').innerHTML =
-        Object.entries(LANGUAGES).map(([lang, name]) => tick('printLang', lang, name, lang === paperLang)).join('');
+        Object.entries(LANGUAGES).map(([lang, name]) => choice('printLang', lang, name, lang === paperLang)).join('');
     document.querySelector('[name=printWhat][value=papers]').checked = true;
     const { institution, examTitle, extra, student } = getPdfSettings();
     document.getElementById('pdfExtra').value = extra;
@@ -272,48 +268,49 @@ function openPrint() {
     return refreshPrintView();
 }
 
-const ticked = name => [...document.querySelectorAll(`[name=${name}]:checked`)].map(el => el.value);
+const chosen = name => document.querySelector(`[name=${name}]:checked`).value;
 
 async function refreshPrintView() {
     const paper = activePaper();
-    const what = ticked('printWhat')[0];
+    const what = chosen('printWhat');
     const key = what === 'key';
-    const solutions = what === 'solutions';
-    const sets = ticked('printSet').map(i => paper.sets[i]);
-    const langs = key ? ['en'] : ticked('printLang');
+    const set = paper.sets[chosen('printSet')];
+    const lang = chosen('printLang');
+    document.getElementById('printSetField').hidden = key;
     document.getElementById('printLangField').hidden = key;
-    document.getElementById('twoSidedField').hidden = key || sets.length * langs.length < 2;
+    // Until the new pages are there, the old ones must not be printed under the new name
+    document.getElementById('printNow').disabled = true;
+    const isOld = () => [what, set, lang].some((v, i) => v !== [chosen('printWhat'), paper.sets[chosen('printSet')], chosen('printLang')][i]);
 
-    try {
-        for (const lang of langs) await translateQuestions(sets.flatMap(s => s.questions), lang);
-    } catch (e) {
-        // Not possible in this language: take the tick away again
-        document.querySelectorAll('[name=printLang]').forEach(el => { if (el.value !== 'en') el.checked = false; });
-        toast(e.message, 'error');
-        return refreshPrintView();
+    if (!key) {
+        try {
+            await translateQuestions(set.questions, lang);
+        } catch (e) {
+            if (isOld()) return undefined;
+            toast(e.message, 'error');
+            document.querySelector('[name=printLang][value=en]').checked = true;
+            return lang === 'en' ? undefined : refreshPrintView();
+        }
     }
-
-    if (solutions) {
+    const at = paper.sets.indexOf(set);
+    if (what === 'solutions') {
         await checkPaper(paper);
-        if (!sets.every(s => s.questions.every((_, i) => checkOf(paper.sets.indexOf(s), i)))) {
+        if (!isOld() && !set.questions.every((_, i) => checkOf(at, i))) {
             toast('The solutions are not ready yet. Try again in a moment.', 'error');
             document.querySelector('[name=printWhat][value=papers]').checked = true;
             return refreshPrintView();
         }
     }
-    const sheets = key ? answerKey(paper, sets) : langs.flatMap(lang => sets.map(s => setSheet(paper, s, lang, solutions)));
-    const setNames = sets.length === paper.sets.length ? (sets.length > 1 ? 'All sets' : `Set ${sets[0].name}`) : `Set ${sets.map(s => s.name).join(', ')}`;
-    const langNames = langs.join() === 'en' ? '' : ` (${langs.map(l => LANGUAGE_FILE_NAMES[l]).join(', ')})`;
-    printView = { title: `${paper.name} - ${key ? 'Answer key' : (solutions ? 'Solutions ' : '') + setNames + langNames}`.replace(/[\\/:*?"<>|]/g, '-') };
+    if (isOld()) return undefined; // something else was chosen in the meantime
 
+    const kind = what === 'solutions' ? 'Solutions ' : '';
+    printView = { title: `${paper.name} - ${key ? 'Answer key' : `${kind}Set ${set.name} (${LANGUAGE_FILE_NAMES[lang]})`}`.replace(/[\\/:*?"<>|]/g, '-') };
     const doc = document.getElementById('printFrame').contentDocument;
-    const pages = sheets.length ? layOut(doc, sheets, document.getElementById('printTwoSided').checked) : 0;
-    if (!pages) doc.body.innerHTML = '';
-    document.getElementById('printNow').disabled = !pages;
-    document.getElementById('printTitle').textContent = pages
-        ? (key ? `Answer key: ${plural(pages, 'page')}` : `${solutions ? 'Solutions' : plural(sheets.length, 'paper')}, ${plural(pages, 'page')}`)
-        : 'Choose at least one set and one language';
-    fitToScreen(doc);
+    const pages = layOut(doc, key ? answerKey(paper) : setSheet(paper, set, lang, what === 'solutions'));
+    document.getElementById('printTitle').textContent =
+        `${key ? 'Answer key of all sets' : `${kind}Set ${set.name} in ${LANGUAGE_FILE_NAMES[lang]}`}: ${plural(pages, 'page')}`;
+    document.getElementById('printNow').disabled = false;
+    return fitToScreen(doc);
 }
 
 /** Fits the page to a narrow screen; printing is not affected. */
@@ -357,8 +354,7 @@ function setSheet(paper, set, lang, solutions = false) {
 }
 
 /** The same key fits every language: the numbers and the order of options do not change. */
-function answerKey(paper, sets) {
-    if (!sets.length) return [];
+function answerKey(paper) {
     const { examName, school } = wordsFor('en');
-    return [answerKeySheet([examName, paper.school && school(paper.school), 'Answer Key', paper.name], `${paper.name} - Answer key`, sets)];
+    return answerKeySheet([examName, paper.school && school(paper.school), 'Answer Key', paper.name], `${paper.name} - Answer key`, paper.sets);
 }

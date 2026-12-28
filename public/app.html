@@ -298,20 +298,21 @@
         </div>
         <div class="print-body">
             <details class="print-options" id="printOptions">
-                <summary>Sets, languages, answers</summary>
+                <summary>Change set, language or answers</summary>
                 <fieldset>
                     <legend>Print</legend>
                     <label class="inline"><input type="radio" name="printWhat" value="papers" checked onchange="refreshPrintView()"> Question papers</label>
-                    <label class="inline"><input type="radio" name="printWhat" value="key" onchange="refreshPrintView()"> Answer key</label>
+                    <label class="inline"><input type="radio" name="printWhat" value="key" onchange="refreshPrintView()"> Answer key, all sets</label>
                     <label class="inline"><input type="radio" name="printWhat" value="solutions" onchange="refreshPrintView()"> Solutions, step by step</label>
                 </fieldset>
-                <fieldset>
-                    <legend>Sets</legend>
-                    <div class="ticks" id="printSets"></div>
+                <fieldset id="printSetField">
+                    <legend>Set</legend>
+                    <div class="chips" id="printSets"></div>
                 </fieldset>
                 <fieldset id="printLangField">
-                    <legend>Languages</legend>
-                    <div class="ticks" id="printLangs"></div>
+                    <legend>Language</legend>
+                    <div class="chips" id="printLangs"></div>
+                    <p class="hint">One PDF is one set in one language.</p>
                 </fieldset>
                 <fieldset>
                     <legend>Heading</legend>
@@ -319,11 +320,6 @@
                     <input type="text" id="pdfExamTitle" maxlength="80" aria-label="Name of the exam" onchange="savePdfSettings()">
                     <input type="text" id="pdfExtra" maxlength="80" aria-label="Another line, such as time and marks" placeholder="e.g. Time: 60 minutes, Marks: 16" onchange="savePdfSettings()">
                     <label class="inline"><input type="checkbox" id="pdfStudent" onchange="savePdfSettings()"> Space for name and roll number</label>
-                </fieldset>
-                <fieldset id="twoSidedField">
-                    <legend>Paper</legend>
-                    <label class="inline"><input type="checkbox" id="printTwoSided" checked onchange="refreshPrintView()"> Print on both sides</label>
-                    <p class="hint">Every set starts on a new sheet.</p>
                 </fieldset>
             </details>
             <iframe id="printFrame" title="Pages"></iframe>
