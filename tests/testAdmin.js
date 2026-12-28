@@ -1,10 +1,12 @@
 // ============================================================================
 // ADMIN CRUD API TESTS
 // ============================================================================
+// Start the server with a stand-in for Firebase first:
+//   npm run start:fake
 
 const http = require('http');
 
-function req(method, path, body) {
+function req(method, path, body, token = 'test') {
     return new Promise((resolve, reject) => {
         const data = body ? JSON.stringify(body) : null;
         const options = {
@@ -12,7 +14,7 @@ function req(method, path, body) {
             port: 3000,
             path,
             method,
-            headers: { 'Content-Type': 'application/json' }
+            headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }
         };
         if (data) options.headers['Content-Length'] = Buffer.byteLength(data);
 
@@ -87,7 +89,7 @@ async function run() {
     r = await req('POST', '/api/papers/generate', { school: 'TEST' });
     t('TEST paper → 200', r.status === 200);
     t('TEST paper has 1 question', r.body.totalQuestions === 1);
-    t('TEST question has displayOptions', r.body.allQuestions[0].displayOptions.length === 4);
+    t('TEST question has displayOptions', r.body.sets[0].questions[0].displayOptions.length === 4);
 
     // 9. Update TEST — add more slots
     r = await req('PUT', '/api/admin/schools/TEST', {
@@ -112,6 +114,29 @@ async function run() {
     r = await req('GET', '/api/schools');
     const updated = r.body.schools.find(s => s.id === 'TEST');
     t('TEST label updated', updated && updated.label === 'Test School v2');
+
+    // 10b. Counts, any question type, order
+    const save = concepts => req('PUT', '/api/admin/schools/TEST', { label: 'Test', concepts });
+    r = await save({
+        'work and time': { displayLabel: 'Work', slots: [{ difficulty: 'medium', count: 2 }] },
+        'number patterns': { displayLabel: 'Patterns', slots: [{ difficulty: 'easy', count: 3 }, { ruleId: 'perfect_squares', difficulty: 'medium' }] }
+    });
+    t('blueprint with counts → 200', r.status === 200);
+    await req('POST', '/api/admin/refresh');
+    r = await req('GET', '/api/admin/schools/TEST');
+    t('concept order is kept', Object.keys(r.body.concepts).join() === 'work and time,number patterns');
+    r = await req('POST', '/api/papers/generate', { school: 'TEST', sets: 2 });
+    t('paper follows the counts', r.body.totalQuestions === 6);
+    t('paper follows the order', r.body.conceptOrder[0] === 'work and time');
+    r = await save({ 'number patterns': { slots: [{ difficulty: 'easy' }] } });
+    await req('POST', '/api/admin/refresh');
+    r = await req('GET', '/api/schools/TEST/config');
+    t('a removed concept stays removed', Object.keys(r.body.concepts).join() === 'number patterns');
+    for (const slot of [{ difficulty: 'easy', count: 0 }, { difficulty: 'easy', count: 61 }, { difficulty: 'impossible' }]) {
+        t(`${JSON.stringify(slot)} → 400`, (await save({ 'number patterns': { slots: [slot] } })).status === 400);
+    }
+    t('concept without questions → 400', (await save({ 'number patterns': { slots: [] } })).status === 400);
+    t('no login → 401', (await req('DELETE', '/api/admin/schools/TEST', null, 'bad')).status === 401);
 
     // 11. Delete TEST
     r = await req('DELETE', '/api/admin/schools/TEST');

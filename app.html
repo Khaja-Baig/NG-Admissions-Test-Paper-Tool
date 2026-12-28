@@ -67,7 +67,7 @@
                     </div>
 
                     <div class="form-group">
-                        <label for="difficulty">Difficulty Level</label>
+                        <label for="difficulty">Question Type</label>
                         <select id="difficulty">
                             <!-- Populated dynamically by updateDifficultyDropdown() -->
                         </select>
@@ -130,29 +130,39 @@
                         </select>
                     </div>
                     <div class="form-group">
-                        <label for="paperSetName">Set Name</label>
-                        <input type="text" id="paperSetName" placeholder="e.g. A, B, C...">
+                        <label for="paperName">Paper Name (optional)</label>
+                        <input type="text" id="paperName" maxlength="60" placeholder="e.g. Pune, January">
                     </div>
-                    <button onclick="createPaper()">Create Paper</button>
+                    <div class="form-group paper-sets-field">
+                        <label for="paperSets">Sets</label>
+                        <input type="number" id="paperSets" min="1" max="10" value="4">
+                    </div>
+                    <button onclick="createPaper(false)">Make Paper</button>
+                    <button class="secondary" onclick="createPaper(true)">Start Empty</button>
                 </div>
+                <p id="paperMessage" class="paper-message" role="alert" hidden></p>
 
-                <!-- Paper chips list -->
                 <div class="paper-list" id="paperList">
-                    <!-- Paper chips rendered here -->
+                    <!-- Saved papers -->
                 </div>
+                <p class="paper-hint">Papers are saved in this browser, on this device only.</p>
             </div>
 
             <!-- Active Paper Contents -->
             <div class="active-paper-panel" id="activePaperPanel">
                 <div class="no-paper-placeholder" id="noPaperPlaceholder">
-                    <p>Create a question paper above, then generate questions and add them here.</p>
+                    <p>Choose a school and how many sets you need, then press "Make Paper".</p>
                 </div>
                 <div id="activePaperContents" style="display:none;">
                     <div class="active-paper-header">
                         <div class="active-paper-title" id="activePaperTitleDisplay"></div>
                         <div class="active-paper-stats" id="activePaperStats"></div>
                     </div>
-                    <div id="paperProgressGrid"></div>
+                    <div class="paper-toolbar">
+                        <div class="paper-sets" id="paperSetTabs"></div>
+                        <label class="show-answers"><input type="checkbox" id="paperShowAnswers" onchange="renderActivePaper()"> Show answers</label>
+                    </div>
+                    <div class="plan-chips" id="paperProgressGrid"></div>
                     <div id="paperQuestionsContainer"></div>
                     <div class="paper-download-bar" id="paperDownloadBar">
                         <button onclick="downloadQuestionPaperPDF()">Download Question Paper PDF</button>
@@ -240,9 +250,10 @@
                         <!-- Concepts / Slots Editor -->
                         <div class="admin-concepts-section">
                             <div class="admin-section-header" style="margin-top:1rem;">
-                                <h3 class="admin-section-subtitle">Concepts &amp; Slots</h3>
-                                <button class="admin-btn-sm" onclick="adminAddConcept()">+ Add Concept</button>
+                                <h3 class="admin-section-subtitle">Paper Blueprint: <span id="blueprintTotal"></span></h3>
+                                <button class="admin-btn-sm" id="addConceptBtn" onclick="adminAddConcept()">+ Add Concept</button>
                             </div>
+                            <p class="admin-hint">Concepts appear in the paper in this order. "Any question type" picks a different type each time where it can.</p>
                             <div id="adminConceptsList">
                                 <!-- Concept editors rendered here -->
                             </div>
@@ -329,8 +340,9 @@
     <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
 
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-    <script src="rules-bundle.js"></script>
     <script src="script.js"></script>
+    <script src="papers.js"></script>
+    <script src="blueprint.js"></script>
 </body>
 
 </html>

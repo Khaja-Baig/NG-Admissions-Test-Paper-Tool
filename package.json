@@ -15,8 +15,10 @@
     "test:api": "node tests/testAPI.js",
     "test:rewire": "node tests/testRewire.js",
     "test:admin": "node tests/testAdmin.js",
-    "test:all": "node tests/testEngine.js && node tests/testRules.js && node tests/testAPI.js && node tests/testRewire.js && node tests/testAdmin.js",
+    "test:all": "node tests/testEngine.js && node tests/testPapers.js && node tests/testRules.js && node tests/testAPI.js && node tests/testRewire.js && node tests/testAdmin.js",
+    "test:papers": "node tests/testPapers.js",
     "start": "node server/index.js",
+    "start:fake": "node -r ./tests/fakeFirebase.js server/index.js",
     "seed": "node scripts/seedFirestore.js",
     "build": "npx esbuild rules/bundle-entry.js --bundle --outfile=rules-bundle.js --format=iife --global-name=RuleEngine"
   },

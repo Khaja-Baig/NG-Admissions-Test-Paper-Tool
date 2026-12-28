@@ -122,7 +122,7 @@ async function adminFetch(url, options = {}) {
 let cachedSchools = [];   // [{ id, label }]
 let cachedSchoolLabels = {};   // { SOP: 'School of Programming (SOP)', ... }
 let cachedSchoolConfigs = {};   // { SOP: { concepts: { ... } }, ... }
-let cachedSlots = {};   // { SOP: { totalSlots, slots[] }, ... }
+let cachedRules = [];   // every question type, from /api/rules
 let cachedDisplayConfig = {};   // { conceptExplanations, conceptDisplayTitles, schoolFullNames }
 
 // Display data aliases (filled after init)
@@ -206,26 +206,19 @@ async function updateConceptDropdown() {
     updateDifficultyDropdown();
 }
 
-// Update Difficulty dropdown based on selected School + Concept
-// Each option value is the slot index within the concept's slots array,
-// which maps to a specific ruleId + difficulty key.
+// Lists the question types of the chosen concept, easiest first.
+// The value is "ruleId|difficulty".
 function updateDifficultyDropdown() {
     const schoolKey = document.getElementById('school').value;
     const conceptKey = document.getElementById('concept').value;
-    const difficultySelect = document.getElementById('difficulty');
+    const slots = cachedSchoolConfigs[schoolKey]?.[conceptKey]?.slots || [];
+    const inBlueprint = slots.map(s => s.ruleId);
 
-    const conceptConfig = cachedSchoolConfigs[schoolKey] || {};
-    const slots = conceptConfig[conceptKey]?.slots || [];
-
-    difficultySelect.innerHTML = '';
-
-    slots.forEach((slot, idx) => {
-        const option = document.createElement('option');
-        // Store ruleId|difficulty as the value so generateQuestions can look it up
-        option.value = `${slot.ruleId}|${slot.difficulty}`;
-        option.textContent = slot.label;
-        difficultySelect.appendChild(option);
-    });
+    document.getElementById('difficulty').innerHTML = ['easy', 'medium', 'hard'].flatMap(level =>
+        cachedRules
+            .filter(r => (r.concept === conceptKey || inBlueprint.includes(r.id)) && r.difficulties.includes(level))
+            .map(r => `<option value="${r.id}|${level}">${level[0].toUpperCase() + level.slice(1)}: ${escapeHtml(r.name)}</option>`)
+    ).join('');
 }
 
 // ========================================
@@ -301,7 +294,6 @@ function displayQuestions(questions, concept, ruleId, difficultyKey, schoolLabel
 
     let html = '';
     const answerKey = [];
-    const hasActivePaper = !!activePaperId;
 
     questions.forEach((q, index) => {
         const qNum = index + 1;
@@ -323,9 +315,7 @@ function displayQuestions(questions, concept, ruleId, difficultyKey, schoolLabel
 
         html += `<div class="question-block" data-index="${index}">`;
         html += `<div class="question-select-row">`;
-        if (hasActivePaper) {
-            html += `<input type="checkbox" class="question-checkbox" data-index="${index}" onchange="updateSelectedCount()">`;
-        }
+        html += `<input type="checkbox" class="question-checkbox" data-index="${index}" onchange="updateSelectedCount()">`;
         html += `<div class="question-number">Question ${qNum}.</div>`;
         html += `</div>`;
         html += `<p>${q.question.replace(/\n/g, '<br>')}</p><br>`;
@@ -349,18 +339,9 @@ function displayQuestions(questions, concept, ruleId, difficultyKey, schoolLabel
     output.innerHTML = html;
     document.getElementById('downloadBtn').disabled = false;
 
-    // Show/hide select-all row and add-to-paper bar
-    const selectAllRow = document.getElementById('selectAllRow');
-    const addToPaperBar = document.getElementById('addToPaperBar');
-    if (hasActivePaper) {
-        selectAllRow.classList.add('visible');
-        addToPaperBar.classList.add('visible');
-        document.getElementById('selectAllCheckbox').checked = false;
-        updateSelectedCount();
-    } else {
-        selectAllRow.classList.remove('visible');
-        addToPaperBar.classList.remove('visible');
-    }
+    document.getElementById('selectAllCheckbox').checked = false;
+    updateSelectedCount();
+    updateActivePaperLabel();
 
     // Store for PDF generation (existing flow)
     // Include generatedQuestionsRaw reference so downloadPDF uses stored options
@@ -481,77 +462,6 @@ function downloadPDF() {
 }
 
 // ========================================
-// QUESTION PAPER MANAGEMENT
-// ========================================
-
-// In-memory storage for all question papers
-let questionPapers = {};
-let activePaperId = null;
-
-// Concept order per school (derived from cached school config key order)
-function getConceptOrder(school) {
-    const config = cachedSchoolConfigs[school];
-    return config ? Object.keys(config) : [];
-}
-
-// ========================================
-// PAPER PROGRESS COMPUTATION
-// ========================================
-
-/**
- * Computes the fill-status of every blueprint slot for the given paper.
- * Uses cached slots data instead of RuleEngine.getSlots().
- * Returns an object keyed by concept, each containing:
- *   { label, required: number, filled: number, slots: [{ difficulty, label, filled: bool }] }
- */
-function computePaperProgress(paper) {
-    const slotData = cachedSlots[paper.school];
-    const blueprint = slotData ? slotData.slots : null;
-    if (!blueprint) return null;
-
-    // Count how many questions exist per concept+ruleId
-    const counts = {};
-    paper.questions.forEach(q => {
-        const key = `${q.concept}|||${q.ruleId}`;
-        counts[key] = (counts[key] || 0) + 1;
-    });
-
-    // Group blueprint slots by concept (preserving order)
-    const conceptOrder = [];
-    const conceptMap = {};
-
-    blueprint.forEach(slot => {
-        if (!conceptMap[slot.concept]) {
-            conceptMap[slot.concept] = { slots: [], filled: 0, required: 0 };
-            conceptOrder.push(slot.concept);
-        }
-        const key = `${slot.concept}|||${slot.ruleId}`;
-        const isFilled = (counts[key] || 0) >= 1;
-        conceptMap[slot.concept].slots.push({
-            ruleId: slot.ruleId,
-            difficulty: slot.difficulty,
-            label: slot.label,
-            filled: isFilled,
-            count: counts[key] || 0
-        });
-        conceptMap[slot.concept].required++;
-        if (isFilled) conceptMap[slot.concept].filled++;
-    });
-
-    return { conceptOrder, conceptMap };
-}
-
-/**
- * Checks if a specific concept+ruleId slot is already filled in the given paper.
- * Returns the count of questions already in that slot.
- */
-function getSlotCount(paper, concept, ruleId) {
-    return paper.questions.filter(q => q.concept === concept && q.ruleId === ruleId).length;
-}
-
-// Display data aliases — populated from cached API data (see init)
-
-// ========================================
 // TAB SWITCHING
 // ========================================
 
@@ -566,276 +476,12 @@ function switchTab(tabName) {
     } else if (tabName === 'papers') {
         document.querySelectorAll('.tab-btn')[1].classList.add('active');
         document.getElementById('tab-papers').classList.add('active');
-        renderPaperList();
-        renderActivePaper();
+        renderPapers();
     } else if (tabName === 'admin') {
         document.querySelectorAll('.tab-btn')[2].classList.add('active');
         document.getElementById('tab-admin').classList.add('active');
         loadAdminData();
     }
-}
-
-// ========================================
-// PAPER CRUD
-// ========================================
-
-function createPaper() {
-    const schoolKey = document.getElementById('paperSchool').value;
-    const setName = document.getElementById('paperSetName').value.trim();
-
-    if (!setName) {
-        alert('Please enter a set name (e.g. A, B, C)');
-        return;
-    }
-
-    const paperId = `${schoolKey} ${setName}`;
-
-    if (questionPapers[paperId]) {
-        alert(`Paper "${paperId}" already exists.`);
-        return;
-    }
-
-    questionPapers[paperId] = {
-        school: schoolKey,
-        setName: setName,
-        questions: [] // Each entry: { concept, difficulty, question, answer, isMCQ, correctAnswer, type, displayOptions, correctLetter }
-    };
-
-    activePaperId = paperId;
-    document.getElementById('paperSetName').value = '';
-
-    renderPaperList();
-    renderActivePaper();
-    updateActivePaperLabelEverywhere();
-}
-
-function deletePaper(paperId) {
-    if (!confirm(`Delete paper "${paperId}"?`)) return;
-    delete questionPapers[paperId];
-    if (activePaperId === paperId) {
-        activePaperId = null;
-    }
-    renderPaperList();
-    renderActivePaper();
-    updateActivePaperLabelEverywhere();
-}
-
-function setActivePaper(paperId) {
-    activePaperId = paperId;
-    renderPaperList();
-    renderActivePaper();
-    updateActivePaperLabelEverywhere();
-}
-
-function updateActivePaperLabelEverywhere() {
-    const label = document.getElementById('activePaperLabel');
-    if (label) {
-        label.textContent = activePaperId || 'None';
-    }
-    // Update the add-to-paper bar visibility if questions are displayed
-    const addToPaperBar = document.getElementById('addToPaperBar');
-    const selectAllRow = document.getElementById('selectAllRow');
-    if (activePaperId && window.generatedQuestionsRaw && window.generatedQuestionsRaw.length > 0) {
-        addToPaperBar.classList.add('visible');
-        selectAllRow.classList.add('visible');
-        // Add checkboxes to existing question blocks if missing
-        document.querySelectorAll('.question-block').forEach(block => {
-            const row = block.querySelector('.question-select-row');
-            if (row && !row.querySelector('.question-checkbox')) {
-                const cb = document.createElement('input');
-                cb.type = 'checkbox';
-                cb.className = 'question-checkbox';
-                cb.dataset.index = block.dataset.index;
-                cb.onchange = updateSelectedCount;
-                row.insertBefore(cb, row.firstChild);
-            }
-        });
-        updateSelectedCount();
-    } else {
-        addToPaperBar.classList.remove('visible');
-        selectAllRow.classList.remove('visible');
-    }
-}
-
-// ========================================
-// PAPER LIST RENDERING
-// ========================================
-
-function renderPaperList() {
-    const container = document.getElementById('paperList');
-    if (!container) return;
-
-    const ids = Object.keys(questionPapers);
-    if (ids.length === 0) {
-        container.innerHTML = '<span style="color:var(--text-secondary); font-style:italic; font-size:0.9rem;">No papers created yet.</span>';
-        return;
-    }
-
-    let html = '';
-    ids.forEach(id => {
-        const isActive = id === activePaperId;
-        const qCount = questionPapers[id].questions.length;
-        html += `<div class="paper-chip ${isActive ? 'active' : ''}" onclick="setActivePaper('${id.replace(/'/g, "\\'")}')">`;
-        html += `${id} (${qCount}Q)`;
-        html += `<button class="delete-paper" onclick="event.stopPropagation(); deletePaper('${id.replace(/'/g, "\\'")}')">×</button>`;
-        html += `</div>`;
-    });
-    container.innerHTML = html;
-}
-
-// ========================================
-// ACTIVE PAPER RENDERING
-// ========================================
-
-function renderActivePaper() {
-    const placeholder = document.getElementById('noPaperPlaceholder');
-    const contents = document.getElementById('activePaperContents');
-
-    if (!activePaperId || !questionPapers[activePaperId]) {
-        placeholder.style.display = '';
-        contents.style.display = 'none';
-        return;
-    }
-
-    placeholder.style.display = 'none';
-    contents.style.display = '';
-
-    const paper = questionPapers[activePaperId];
-    const schoolLabel = cachedSchoolLabels[paper.school] || paper.school;
-
-    document.getElementById('activePaperTitleDisplay').textContent = `${activePaperId} — ${schoolLabel}`;
-
-    // Compute blueprint progress
-    const progress = computePaperProgress(paper);
-    const slotData = cachedSlots[paper.school];
-    const blueprint = slotData ? slotData.slots : null;
-    const totalRequired = blueprint ? blueprint.length : 0;
-    const totalFilled = progress ? progress.conceptOrder.reduce((sum, c) => sum + progress.conceptMap[c].filled, 0) : 0;
-
-    document.getElementById('activePaperStats').textContent = `${paper.questions.length} questions · ${totalFilled}/${totalRequired} slots filled`;
-
-    // ---- Render progress grid ----
-    const progressContainer = document.getElementById('paperProgressGrid');
-    if (progressContainer && progress) {
-        let progressHtml = '';
-
-        // Summary bar
-        const summaryClass = totalFilled === totalRequired ? 'all-done' : (totalFilled > 0 ? 'in-progress' : 'not-started');
-        const summaryIcon = totalFilled === totalRequired ? '✅ Paper Complete' : (totalFilled > 0 ? '⚠️ In Progress' : '❌ Empty');
-        progressHtml += `<div class="progress-summary">`;
-        progressHtml += `<span class="progress-summary-total">Slots: ${totalFilled} / ${totalRequired}</span>`;
-        progressHtml += `<span class="progress-summary-status ${summaryClass}">${summaryIcon}</span>`;
-        progressHtml += `</div>`;
-
-        // Grid of concept cards
-        progressHtml += `<div class="progress-grid">`;
-        progress.conceptOrder.forEach(conceptKey => {
-            const info = progress.conceptMap[conceptKey];
-            const conceptLabel = conceptDisplayTitles[conceptKey] || conceptKey;
-            const statusClass = info.filled === info.required ? 'status-complete' : (info.filled > 0 ? 'status-partial' : 'status-empty');
-            const statusIcon = info.filled === info.required ? '✅' : (info.filled > 0 ? '⚠️' : '❌');
-
-            progressHtml += `<div class="progress-card ${statusClass}">`;
-            progressHtml += `<div class="progress-card-header">`;
-            progressHtml += `<span class="progress-card-title">${conceptLabel}</span>`;
-            progressHtml += `<span class="progress-card-count">${info.filled}/${info.required} ${statusIcon}</span>`;
-            progressHtml += `</div>`;
-            progressHtml += `<div class="progress-slots">`;
-            info.slots.forEach(slot => {
-                const slotClass = slot.count > 1 ? 'overfilled' : (slot.filled ? 'filled' : 'empty');
-                const slotIcon = slot.count > 1 ? `⚠️ ${slot.count}` : (slot.filled ? '✓' : '✗');
-                progressHtml += `<span class="progress-slot ${slotClass}">${slot.label}: ${slotIcon}</span>`;
-            });
-            progressHtml += `</div>`;
-            progressHtml += `</div>`;
-        });
-        progressHtml += `</div>`;
-
-        progressContainer.innerHTML = progressHtml;
-    } else if (progressContainer) {
-        progressContainer.innerHTML = '';
-    }
-
-    // Group questions by concept, maintaining the order from schoolRuleMap
-    const order = getConceptOrder(paper.school);
-    const grouped = {};
-    paper.questions.forEach(q => {
-        if (!grouped[q.concept]) grouped[q.concept] = [];
-        grouped[q.concept].push(q);
-    });
-
-    const container = document.getElementById('paperQuestionsContainer');
-    let html = '';
-    let globalNum = 1;
-
-    order.forEach(conceptKey => {
-        const qs = grouped[conceptKey];
-        if (!qs || qs.length === 0) return;
-
-        const conceptLabel = conceptDisplayTitles[conceptKey] || conceptKey;
-        html += `<div class="paper-concept-section">`;
-        html += `<div class="paper-concept-title">${conceptLabel} (${qs.length})</div>`;
-
-        qs.forEach((q, idx) => {
-            const diffLabel = q.difficulty;
-            html += `<div class="paper-question-item">`;
-            html += `<div class="pq-content">`;
-            html += `<strong>Q${globalNum}.</strong> ${q.question.replace(/\n/g, '<br>')}`;
-            html += `<div class="pq-meta">${diffLabel}</div>`;
-
-            // Show options
-            if (q.displayOptions && q.displayOptions.length > 0) {
-                q.displayOptions.forEach(opt => {
-                    html += `<div class="option">${opt.letter}) ${opt.text}</div>`;
-                });
-            }
-
-            html += `</div>`;
-            html += `<button class="remove-q-btn" onclick="removeQuestionFromPaper('${activePaperId.replace(/'/g, "\\'")}', ${paper.questions.indexOf(q)})">Remove</button>`;
-            html += `</div>`;
-            globalNum++;
-        });
-
-        html += `</div>`;
-    });
-
-    // Also show any questions whose concept is not in the order list (edge case)
-    Object.keys(grouped).forEach(conceptKey => {
-        if (order.includes(conceptKey)) return;
-        const qs = grouped[conceptKey];
-        const conceptLabel = conceptDisplayTitles[conceptKey] || conceptKey;
-        html += `<div class="paper-concept-section">`;
-        html += `<div class="paper-concept-title">${conceptLabel} (${qs.length})</div>`;
-        qs.forEach(q => {
-            html += `<div class="paper-question-item">`;
-            html += `<div class="pq-content">`;
-            html += `<strong>Q${globalNum}.</strong> ${q.question.replace(/\n/g, '<br>')}`;
-            html += `<div class="pq-meta">${q.difficulty}</div>`;
-            if (q.displayOptions && q.displayOptions.length > 0) {
-                q.displayOptions.forEach(opt => {
-                    html += `<div class="option">${opt.letter}) ${opt.text}</div>`;
-                });
-            }
-            html += `</div>`;
-            html += `<button class="remove-q-btn" onclick="removeQuestionFromPaper('${activePaperId.replace(/'/g, "\\'")}', ${paper.questions.indexOf(q)})">Remove</button>`;
-            html += `</div>`;
-            globalNum++;
-        });
-        html += `</div>`;
-    });
-
-    if (paper.questions.length === 0) {
-        html = '<div class="no-paper-placeholder"><p>No questions added yet. Go to "Generate Questions" tab, generate questions, select the ones you want, and click "Add to Paper".</p></div>';
-    }
-
-    container.innerHTML = html;
-}
-
-function removeQuestionFromPaper(paperId, index) {
-    if (!questionPapers[paperId]) return;
-    questionPapers[paperId].questions.splice(index, 1);
-    renderPaperList();
-    renderActivePaper();
 }
 
 // ========================================
@@ -854,105 +500,14 @@ function toggleSelectAll(masterCheckbox) {
     updateSelectedCount();
 }
 
-function addSelectedToPaper() {
-    if (!activePaperId || !questionPapers[activePaperId]) {
-        alert('No active paper. Create or select a paper first.');
-        return;
-    }
-
-    const checked = document.querySelectorAll('#output .question-checkbox:checked');
-    if (checked.length === 0) {
-        alert('No questions selected.');
-        return;
-    }
-
-    const paper = questionPapers[activePaperId];
-    const slotData = cachedSlots[paper.school];
-    const blueprint = slotData ? slotData.slots : null;
-
-    // Block adding questions from a different school
-    const currentGenerateSchool = document.getElementById('school').value;
-    if (currentGenerateSchool !== paper.school) {
-        const genLabel = cachedSchoolLabels[currentGenerateSchool] || currentGenerateSchool;
-        const paperLabel = cachedSchoolLabels[paper.school] || paper.school;
-        alert(`❌ School mismatch!\n\nYou are generating questions for "${genLabel}" but the active paper "${activePaperId}" belongs to "${paperLabel}".\n\nSwitch to a ${paper.school} paper, or generate questions for ${paper.school}.`);
-        return;
-    }
-
-    // Collect selected questions
-    const selectedQuestions = [];
-    checked.forEach(cb => {
-        const idx = parseInt(cb.dataset.index);
-        const q = window.generatedQuestionsRaw[idx];
-        if (q) selectedQuestions.push(q);
-    });
-
-    // Validate against blueprint: warn about slots that are already filled or not in blueprint
-    const warnings = [];
-    let addedCount = 0;
-    const skipped = [];
-
-    selectedQuestions.forEach(q => {
-        if (blueprint) {
-            // Check if this concept+ruleId is a valid slot in the blueprint
-            const isValidSlot = blueprint.some(s => s.concept === q.concept && s.ruleId === q.ruleId);
-            if (!isValidSlot) {
-                warnings.push(`"${q.concept} / ${q.ruleId}" is not a required slot for ${paper.school}.`);
-            }
-            // Check if the slot is already filled
-            const currentCount = getSlotCount(paper, q.concept, q.ruleId);
-            if (currentCount >= 1) {
-                warnings.push(`Slot "${q.concept} / ${q.ruleId}" already has ${currentCount} question(s). Adding another will overfill it.`);
-            }
-        }
-
-        // Add to paper regardless (soft warning, not blocking)
-        paper.questions.push({
-            concept: q.concept,
-            ruleId: q.ruleId,
-            difficulty: q.difficulty,
-            question: q.question,
-            answer: q.answer,
-            isMCQ: q.isMCQ || false,
-            correctAnswer: q.correctAnswer || null,
-            type: q.type || null,
-            displayOptions: q.displayOptions,
-            correctLetter: q.correctLetter
-        });
-        addedCount++;
-    });
-
-    // Uncheck all
-    document.querySelectorAll('#output .question-checkbox').forEach(cb => cb.checked = false);
-    document.getElementById('selectAllCheckbox').checked = false;
-    updateSelectedCount();
-
-    // Update paper list chip counts and re-render active paper (updates progress grid)
-    renderPaperList();
-    renderActivePaper();
-
-    // Show result
-    if (warnings.length > 0) {
-        const uniqueWarnings = [...new Set(warnings)];
-        alert(`${addedCount} question(s) added to "${activePaperId}".\n\n⚠️ Warnings:\n• ${uniqueWarnings.join('\n• ')}`);
-    } else {
-        alert(`${addedCount} question(s) added to "${activePaperId}".`);
-    }
-}
-
 // ========================================
 // QUESTION PAPER PDF GENERATOR
 // ========================================
 
 function downloadQuestionPaperPDF() {
-    if (!activePaperId || !questionPapers[activePaperId]) {
-        alert('No active paper selected.');
-        return;
-    }
-
-    const paper = questionPapers[activePaperId];
-    if (paper.questions.length === 0) {
-        alert('The paper has no questions. Add some first.');
+    const paper = activeSheet();
+    if (!paper || paper.questions.length === 0) {
+        alert('Select a paper with questions first.');
         return;
     }
 
@@ -1035,7 +590,6 @@ function downloadQuestionPaperPDF() {
     y += 4;
 
     // ---- QUESTIONS BY CONCEPT SECTION ----
-    const order = getConceptOrder(paper.school);
     const grouped = {};
     paper.questions.forEach(q => {
         if (!grouped[q.concept]) grouped[q.concept] = [];
@@ -1044,11 +598,7 @@ function downloadQuestionPaperPDF() {
 
     let globalQNum = 1;
 
-    // Collect all concepts in order (+ any extras)
-    const allConcepts = [...order];
-    Object.keys(grouped).forEach(c => {
-        if (!allConcepts.includes(c)) allConcepts.push(c);
-    });
+    const allConcepts = Object.keys(grouped); // questions are already in paper order
 
     allConcepts.forEach(conceptKey => {
         const qs = grouped[conceptKey];
@@ -1171,7 +721,7 @@ function downloadQuestionPaperPDF() {
     checkPage(10);
     drawSeparator();
 
-    doc.save(`${activePaperId}.pdf`);
+    doc.save(`${paper.fileName}.pdf`);
 }
 
 // ========================================
@@ -1179,14 +729,9 @@ function downloadQuestionPaperPDF() {
 // ========================================
 
 function downloadAnswerKeyPDF() {
-    if (!activePaperId || !questionPapers[activePaperId]) {
-        alert('No active paper selected.');
-        return;
-    }
-
-    const paper = questionPapers[activePaperId];
-    if (paper.questions.length === 0) {
-        alert('The paper has no questions.');
+    const paper = activeSheet();
+    if (!paper || paper.questions.length === 0) {
+        alert('Select a paper with questions first.');
         return;
     }
 
@@ -1200,8 +745,8 @@ function downloadAnswerKeyPDF() {
     doc.setFontSize(16);
     doc.setFont(undefined, 'bold');
     const answerKeyTitle = pdfS.institution
-        ? `${pdfS.institution} \u2013 Answer Key \u2013 ${activePaperId}`
-        : `Answer Key \u2013 ${activePaperId}`;
+        ? `${pdfS.institution} \u2013 Answer Key \u2013 ${paper.school} - ${paper.setName}`
+        : `Answer Key \u2013 ${paper.school} - ${paper.setName}`;
     doc.text(answerKeyTitle, pageWidth / 2, y, { align: 'center' });
     y += 8;
     if (pdfS.examTitle) {
@@ -1212,7 +757,6 @@ function downloadAnswerKeyPDF() {
     }
     y += 4;
 
-    const order = getConceptOrder(paper.school);
     const grouped = {};
     paper.questions.forEach(q => {
         if (!grouped[q.concept]) grouped[q.concept] = [];
@@ -1220,10 +764,7 @@ function downloadAnswerKeyPDF() {
     });
 
     let globalQNum = 1;
-    const allConcepts = [...order];
-    Object.keys(grouped).forEach(c => {
-        if (!allConcepts.includes(c)) allConcepts.push(c);
-    });
+    const allConcepts = Object.keys(grouped); // questions are already in paper order
 
     allConcepts.forEach(conceptKey => {
         const qs = grouped[conceptKey];
@@ -1245,7 +786,7 @@ function downloadAnswerKeyPDF() {
         y += 4;
     });
 
-    doc.save(`${activePaperId} - Answer Key.pdf`);
+    doc.save(`${paper.fileName} - Answer Key.pdf`);
 }
 
 // ========================================
@@ -1357,22 +898,13 @@ async function reloadMainCaches() {
         conceptDisplayTitles = displayData.conceptDisplayTitles || {};
         schoolFullNames = displayData.schoolFullNames || {};
 
-        // Re-fetch configs and slots
+        // Re-fetch configs
         cachedSchoolConfigs = {};
-        cachedSlots = {};
         const configPromises = cachedSchools.map(s =>
             fetch(`${API}/api/schools/${s.id}/config`).then(r => r.json())
-        );
-        const slotPromises = cachedSchools.map(s =>
-            fetch(`${API}/api/schools/${s.id}/slots`).then(r => r.json())
-        );
-        const [configs, slots] = await Promise.all([
-            Promise.all(configPromises),
-            Promise.all(slotPromises)
-        ]);
+        );        const configs = await Promise.all(configPromises);
         cachedSchools.forEach((s, i) => {
             cachedSchoolConfigs[s.id] = configs[i].concepts || {};
-            cachedSlots[s.id] = slots[i];
         });
 
         // Repopulate dropdowns
@@ -1417,13 +949,13 @@ function renderAdminSchools() {
         const s = adminSchoolsCache[id];
         const conceptCount = s.concepts ? Object.keys(s.concepts).length : 0;
         const slotCount = s.concepts
-            ? Object.values(s.concepts).reduce((sum, c) => sum + (c.slots ? c.slots.length : 0), 0)
+            ? Object.values(s.concepts).reduce((sum, c) => sum + (c.slots || []).reduce((n, slot) => n + (slot.count || 1), 0), 0)
             : 0;
 
         html += `<div class="admin-school-card">`;
         html += `<div class="admin-school-card-id">${id}</div>`;
         html += `<div class="admin-school-card-label">${s.label || id}</div>`;
-        html += `<div class="admin-school-card-meta">${conceptCount} concepts · ${slotCount} slots</div>`;
+        html += `<div class="admin-school-card-meta">${conceptCount} concepts · ${slotCount} questions</div>`;
         html += `<div class="admin-school-card-actions">`;
         html += `<button class="admin-btn-sm" onclick="adminEditSchool('${id}')">Edit</button>`;
         html += `<button class="admin-btn-sm danger" onclick="adminDeleteSchool('${id}')">Delete</button>`;
@@ -1443,7 +975,7 @@ function adminShowAddSchool() {
     document.getElementById('adminSchoolId').disabled = false;
     document.getElementById('adminSchoolLabel').value = '';
     document.getElementById('adminSchoolFullName').value = '';
-    document.getElementById('adminConceptsList').innerHTML = '';
+    loadBlueprint({});
 
     document.getElementById('adminSchoolEditor').style.display = '';
     document.getElementById('adminSchoolEditor').scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -1463,15 +995,7 @@ function adminEditSchool(schoolId) {
     document.getElementById('adminSchoolLabel').value = school.label || '';
     document.getElementById('adminSchoolFullName').value = school.fullName || '';
 
-    // Populate concepts
-    const container = document.getElementById('adminConceptsList');
-    container.innerHTML = '';
-
-    if (school.concepts) {
-        Object.entries(school.concepts).forEach(([conceptKey, conceptData]) => {
-            adminAddConceptBlock(container, conceptKey, conceptData.displayLabel || conceptKey, conceptData.slots || []);
-        });
-    }
+    loadBlueprint(school.concepts);
 
     document.getElementById('adminSchoolEditor').style.display = '';
     document.getElementById('adminSchoolEditor').scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -1482,145 +1006,6 @@ function adminCloseEditor() {
     document.getElementById('adminSchoolEditor').style.display = 'none';
     adminEditorMode = null;
     adminEditingSchoolId = null;
-}
-
-// ---- Add Concept Block ----
-function adminAddConcept() {
-    const container = document.getElementById('adminConceptsList');
-    adminAddConceptBlock(container, '', '', []);
-}
-
-function adminAddConceptBlock(container, conceptKey, displayLabel, slots) {
-    const block = document.createElement('div');
-    block.className = 'admin-concept-block';
-    block.dataset.conceptKey = conceptKey;
-
-    let html = `<div class="admin-concept-block-header">`;
-    html += `<input type="text" class="concept-key-input" placeholder="Concept key (e.g. percentages)" value="${escapeHtml(conceptKey)}">`;
-    html += `<input type="text" class="concept-label-input" placeholder="Display label" value="${escapeHtml(displayLabel)}">`;
-    html += `<button class="admin-btn-sm" onclick="adminAddSlot(this)">+ Slot</button>`;
-    html += `<button class="admin-btn-sm danger" onclick="this.closest('.admin-concept-block').remove()">✕</button>`;
-    html += `</div>`;
-    html += `<div class="admin-slots-container">`;
-
-    // Build rule options once
-    const ruleOptions = adminRulesCache.map(r =>
-        `<option value="${r.id}">${r.id} — ${r.name}</option>`
-    ).join('');
-
-    slots.forEach(slot => {
-        // Build difficulty options for this rule
-        const rule = adminRulesCache.find(r => r.id === slot.ruleId);
-        const diffOptions = rule
-            ? rule.difficulties.map(d => `<option value="${d}" ${d === slot.difficulty ? 'selected' : ''}>${d}</option>`).join('')
-            : `<option value="${slot.difficulty}" selected>${slot.difficulty}</option>`;
-
-        html += `<div class="admin-slot-row">`;
-        html += `<select class="slot-rule-select" onchange="adminUpdateDiffOptions(this)">${ruleOptions}</select>`;
-        html += `<select class="slot-diff-select">${diffOptions}</select>`;
-        html += `<input type="text" class="slot-label-input" placeholder="Label" value="${escapeHtml(slot.label || '')}">`;
-        html += `<button class="admin-slot-remove" onclick="this.closest('.admin-slot-row').remove()">✕</button>`;
-        html += `</div>`;
-    });
-
-    html += `</div>`;
-    block.innerHTML = html;
-    container.appendChild(block);
-
-    // Set selected rule in dropdowns
-    block.querySelectorAll('.slot-rule-select').forEach((sel, i) => {
-        if (slots[i] && slots[i].ruleId) {
-            sel.value = slots[i].ruleId;
-        }
-    });
-}
-
-function adminAddSlot(btn) {
-    const block = btn.closest('.admin-concept-block');
-    const container = block.querySelector('.admin-slots-container');
-
-    const ruleOptions = adminRulesCache.map(r =>
-        `<option value="${r.id}">${r.id} — ${r.name}</option>`
-    ).join('');
-
-    const firstRule = adminRulesCache[0];
-    const diffOptions = firstRule
-        ? firstRule.difficulties.map(d => `<option value="${d}">${d}</option>`).join('')
-        : '';
-
-    const row = document.createElement('div');
-    row.className = 'admin-slot-row';
-    row.innerHTML = `
-        <select class="slot-rule-select" onchange="adminUpdateDiffOptions(this)">${ruleOptions}</select>
-        <select class="slot-diff-select">${diffOptions}</select>
-        <input type="text" class="slot-label-input" placeholder="Label" value="">
-        <button class="admin-slot-remove" onclick="this.closest('.admin-slot-row').remove()">✕</button>
-    `;
-    container.appendChild(row);
-}
-
-function adminUpdateDiffOptions(selectEl) {
-    const ruleId = selectEl.value;
-    const rule = adminRulesCache.find(r => r.id === ruleId);
-    const diffSelect = selectEl.closest('.admin-slot-row').querySelector('.slot-diff-select');
-
-    if (rule) {
-        diffSelect.innerHTML = rule.difficulties.map(d => `<option value="${d}">${d}</option>`).join('');
-    } else {
-        diffSelect.innerHTML = '';
-    }
-}
-
-// ---- Save School ----
-async function adminSaveSchool() {
-    const schoolId = document.getElementById('adminSchoolId').value.trim().toUpperCase();
-    const label = document.getElementById('adminSchoolLabel').value.trim();
-    const fullName = document.getElementById('adminSchoolFullName').value.trim();
-
-    if (!schoolId) { adminToast('School ID is required', 'error'); return; }
-    if (!label) { adminToast('Label is required', 'error'); return; }
-
-    // Collect concepts
-    const concepts = {};
-    const conceptBlocks = document.querySelectorAll('#adminConceptsList .admin-concept-block');
-    for (const block of conceptBlocks) {
-        const cKey = block.querySelector('.concept-key-input').value.trim();
-        const cLabel = block.querySelector('.concept-label-input').value.trim();
-
-        if (!cKey) { adminToast('All concept keys are required', 'error'); return; }
-
-        const slots = [];
-        block.querySelectorAll('.admin-slot-row').forEach(row => {
-            const ruleId = row.querySelector('.slot-rule-select').value;
-            const difficulty = row.querySelector('.slot-diff-select').value;
-            const slotLabel = row.querySelector('.slot-label-input').value.trim();
-            if (ruleId && difficulty) {
-                slots.push({ ruleId, difficulty, label: slotLabel || `${ruleId} (${difficulty})` });
-            }
-        });
-
-        concepts[cKey] = { displayLabel: cLabel || cKey, slots };
-    }
-
-    try {
-        const res = await adminFetch(`${API}/api/admin/schools/${schoolId}`, {
-            method: 'PUT',
-            body: JSON.stringify({ label, fullName: fullName || label, concepts })
-        });
-
-        const data = await res.json();
-        if (!res.ok) {
-            adminToast(data.error || 'Failed to save', 'error');
-            return;
-        }
-
-        adminToast(`School "${schoolId}" saved successfully`);
-        adminCloseEditor();
-        await loadAdminData();
-        await reloadMainCaches();
-    } catch (e) {
-        adminToast('Save failed: ' + e.message, 'error');
-    }
 }
 
 // ---- Delete School ----
@@ -1683,7 +1068,9 @@ function renderAdminDisplayConfig() {
     // Concept Display Titles
     const titlesContainer = document.getElementById('adminConceptTitles');
     let titlesHtml = '';
-    const titles = dc.conceptDisplayTitles || {};
+    const concepts = [...new Set([...Object.keys(dc.conceptDisplayTitles || {}), ...adminRulesCache.map(r => r.concept)])];
+    const forEveryConcept = (saved, missing) => Object.fromEntries(concepts.map(k => [k, saved?.[k] ?? missing(k)]));
+    const titles = forEveryConcept(dc.conceptDisplayTitles, k => k);
     Object.entries(titles).forEach(([key, val]) => {
         titlesHtml += `<div class="admin-display-row">`;
         titlesHtml += `<label>${escapeHtml(key)}</label>`;
@@ -1707,7 +1094,7 @@ function renderAdminDisplayConfig() {
     // Concept Explanations (each is an array of paragraphs — show as textarea)
     const explContainer = document.getElementById('adminConceptExplanations');
     let explHtml = '';
-    const explanations = dc.conceptExplanations || {};
+    const explanations = forEveryConcept(dc.conceptExplanations, () => []);
     Object.entries(explanations).forEach(([key, paragraphs]) => {
         const text = Array.isArray(paragraphs) ? paragraphs.join('\n') : String(paragraphs);
         explHtml += `<div class="admin-display-row">`;
@@ -1831,13 +1218,15 @@ function escapeHtml(str) {
 document.addEventListener('DOMContentLoaded', async function () {
     try {
         // Fetch schools and display config in parallel
-        const [schoolsRes, displayRes] = await Promise.all([
+        const [schoolsRes, displayRes, rulesRes] = await Promise.all([
             fetch(`${API}/api/schools`),
-            fetch(`${API}/api/display-config`)
+            fetch(`${API}/api/display-config`),
+            fetch(`${API}/api/rules`)
         ]);
 
         const schoolsData = await schoolsRes.json();
         const displayData = await displayRes.json();
+        cachedRules = (await rulesRes.json()).rules || [];
 
         // Cache schools
         cachedSchools = schoolsData.schools || [];
@@ -1849,22 +1238,14 @@ document.addEventListener('DOMContentLoaded', async function () {
         conceptDisplayTitles = displayData.conceptDisplayTitles || {};
         schoolFullNames = displayData.schoolFullNames || {};
 
-        // Pre-fetch all school configs and slots in parallel
+        // Pre-fetch all school configs in parallel
         const configPromises = cachedSchools.map(s =>
             fetch(`${API}/api/schools/${s.id}/config`).then(r => r.json())
         );
-        const slotPromises = cachedSchools.map(s =>
-            fetch(`${API}/api/schools/${s.id}/slots`).then(r => r.json())
-        );
-
-        const [configs, slots] = await Promise.all([
-            Promise.all(configPromises),
-            Promise.all(slotPromises)
-        ]);
+        const configs = await Promise.all(configPromises);
 
         cachedSchools.forEach((s, i) => {
             cachedSchoolConfigs[s.id] = configs[i].concepts || {};
-            cachedSlots[s.id] = slots[i];
         });
 
         // Populate School dropdown
@@ -1892,6 +1273,8 @@ document.addEventListener('DOMContentLoaded', async function () {
 
         // Load saved PDF settings into the form
         loadPdfSettings();
+
+        await loadPapers();
 
         console.log('Question Generator Ready — powered by API');
     } catch (e) {

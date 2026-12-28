@@ -40,6 +40,15 @@ let cache = {
     lastRefresh: null
 };
 
+// Firestore does not keep the order of a map's keys, but the order of concepts is
+// the order of the paper. Schools saved before "conceptOrder" existed use the
+// order of the JSON file.
+function conceptOrderOf(data) {
+    const known = data.conceptOrder || Object.keys(schoolConfigsJSON.conceptDisplayLabels);
+    const rank = key => (known.includes(key) ? known.indexOf(key) : known.length);
+    return Object.keys(data.concepts).sort((a, b) => rank(a) - rank(b));
+}
+
 // ── Load from Firestore ─────────────────────────────────────────────────────
 
 async function loadFromFirestore() {
@@ -69,7 +78,8 @@ async function loadFromFirestore() {
             // Rebuild schoolRuleMap from concepts
             schoolRuleMap[schoolId] = {};
             if (data.concepts) {
-                for (const [conceptKey, conceptData] of Object.entries(data.concepts)) {
+                for (const conceptKey of conceptOrderOf(data)) {
+                    const conceptData = data.concepts[conceptKey];
                     schoolRuleMap[schoolId][conceptKey] = conceptData.slots || [];
 
                     // Collect concept display labels
@@ -184,7 +194,8 @@ function getSchoolLabels() { return cache.schoolLabels; }
 function getSchoolFullNames() { return cache.schoolFullNames; }
 function getConceptDisplayLabels() { return cache.conceptDisplayLabels; }
 function getConceptExplanations() { return cache.conceptExplanations; }
-function getConceptDisplayTitles() { return cache.conceptDisplayTitles; }
+// A concept without a title of its own shows its label
+function getConceptDisplayTitles() { return { ...cache.conceptDisplayLabels, ...cache.conceptDisplayTitles }; }
 
 function listSchools() {
     return Object.keys(cache.schoolRuleMap);
@@ -202,6 +213,7 @@ function getSlots(school) {
                 concept: conceptKey,
                 ruleId: slot.ruleId,
                 difficulty: slot.difficulty,
+                count: slot.count || 1,
                 label: slot.label
             });
         });
@@ -244,8 +256,17 @@ async function saveSchool(schoolId, data) {
     const doc = {
         label: data.label || schoolId,
         fullName: data.fullName || data.label || schoolId,
-        concepts: data.concepts || {}
+        concepts: {},
+        conceptOrder: Object.keys(data.concepts || {})
     };
+    for (const [conceptKey, conceptData] of Object.entries(data.concepts || {})) {
+        doc.concepts[conceptKey] = {
+            displayLabel: conceptData.displayLabel || conceptKey,
+            slots: conceptData.slots.map(({ ruleId, difficulty, count = 1, label }) => ({
+                difficulty, count, ...(ruleId && { ruleId }), ...(label && { label })
+            }))
+        };
+    }
 
     await db.collection('schools').doc(schoolId).set(doc);
 

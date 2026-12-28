@@ -74,10 +74,9 @@ async function run() {
     for (const school of schools) {
         const p = await post('/api/papers/generate', { school });
         t(`${school}: 16 questions`, p.body.totalQuestions === 16);
-        t(`${school}: has displayOptions`, p.body.allQuestions[0].displayOptions.length === 4);
-        t(`${school}: has correctLetter`, 'ABCD'.includes(p.body.allQuestions[0].correctLetter));
-        t(`${school}: has question text`, p.body.allQuestions[0].question.length > 0);
-        t(`${school}: has formattedQuestion`, p.body.allQuestions[0].formattedQuestion.length > 0);
+        t(`${school}: has displayOptions`, p.body.sets[0].questions[0].displayOptions.length === 4);
+        t(`${school}: has correctLetter`, 'ABCD'.includes(p.body.sets[0].questions[0].correctLetter));
+        t(`${school}: has question text`, p.body.sets[0].questions[0].question.length > 0);
     }
 
     console.log(`\nResults: ${ok}/${ok + fail} passed`);

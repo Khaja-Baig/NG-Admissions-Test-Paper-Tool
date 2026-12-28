@@ -17,9 +17,9 @@ services:
       - key: CORS_ORIGIN
         sync: false   # set manually in Render dashboard
       - key: RATE_LIMIT_MAX_REQUESTS
-        value: 100
+        value: 1000
       - key: RATE_LIMIT_GENERATE_MAX
-        value: 30
+        value: 300
       - key: LOG_LEVEL
         value: info
     healthCheckPath: /api/health

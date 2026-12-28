@@ -16,7 +16,8 @@
 //   GET  /api/schools/:id/config        — full concept/slot config for a school
 //   GET  /api/schools/:id/slots         — flat slot array (paper blueprint)
 //   GET  /api/display-config            — conceptExplanations, titles, schoolFullNames
-//   POST /api/papers/generate           — generate a full paper  { school }
+//   POST /api/papers/generate           — generate a full paper  { school, sets }
+//   POST /api/papers/variation          — new names and numbers  { questions, others }
 //
 // ============================================================================
 
@@ -31,7 +32,8 @@ const logger = require('./logger');
 
 // --- Question engine ---
 const { getType, listTypes } = require('../engine/registry');
-const { generate, render, signatureOf } = require('../engine');
+const { generate, signatureOf } = require('../engine');
+const { checkBlueprint, planOf, present, makeSets, varySet, canVary, MAX_QUESTIONS, MAX_SETS } = require('../engine/papers');
 
 // --- Data layer (Firestore-first, JSON fallback) ---
 const dataLoader = require('./dataLoader');
@@ -61,7 +63,7 @@ const windowMs = parseInt(process.env.RATE_LIMIT_WINDOW_MS, 10) || 15 * 60 * 100
 // General API limiter
 const apiLimiter = rateLimit({
     windowMs,
-    max: parseInt(process.env.RATE_LIMIT_MAX_REQUESTS, 10) || 100,
+    max: parseInt(process.env.RATE_LIMIT_MAX_REQUESTS, 10) || 1000,
     standardHeaders: true,
     legacyHeaders: false,
     message: { error: 'Too many requests — please try again later.' }
@@ -70,7 +72,7 @@ const apiLimiter = rateLimit({
 // Stricter limiter for generation endpoints (expensive operations)
 const generateLimiter = rateLimit({
     windowMs,
-    max: parseInt(process.env.RATE_LIMIT_GENERATE_MAX, 10) || 30,
+    max: parseInt(process.env.RATE_LIMIT_GENERATE_MAX, 10) || 300,
     standardHeaders: true,
     legacyHeaders: false,
     message: { error: 'Generation rate limit reached — please wait before generating more.' }
@@ -152,23 +154,6 @@ function validateCount(count) {
 // "mcq" means the answer is a combination, not one number
 const answerTypeOf = type =>
     typeof type.answer === 'object' && !('value' in type.answer) ? 'mcq' : 'numeric';
-
-/** A generated question in the shape the browser app uses. */
-function toApiQuestion(type, question) {
-    const { text, options, correctLetter } = render(type, question);
-    const answer = question.options[question.correct];
-    const isMCQ = answerTypeOf(type) === 'mcq';
-    return {
-        ruleId: type.id,
-        question: text,
-        answer: isMCQ ? null : answer.value,
-        isMCQ,
-        correctAnswer: isMCQ ? options[question.correct].text : null,
-        type: answer.kind || null,
-        displayOptions: options,
-        correctLetter
-    };
-}
 
 // ============================================================================
 // API ROUTES
@@ -265,7 +250,7 @@ app.post('/api/rules/:id/generate', generateLimiter, (req, res) => {
         // Default: pick a random difficulty
         const diffs = Object.keys(rule.difficulties);
         const chosen = difficulty || diffs[Math.floor(Math.random() * diffs.length)];
-        const question = toApiQuestion(rule, generate(rule, { difficulty: chosen }));
+        const question = present(rule, generate(rule, { difficulty: chosen }));
 
         res.json({ ruleId: rule.id, question: { ...question, formattedQuestion: question.question } });
     } catch (err) {
@@ -306,7 +291,7 @@ app.post('/api/rules/:id/generate-batch', generateLimiter, (req, res) => {
         while (questions.length < n) {
             const question = generate(rule, { difficulty: diffKey, avoid: used });
             used.add(signatureOf(question));
-            questions.push(toApiQuestion(rule, question));
+            questions.push(present(rule, question));
         }
     } catch (err) {
         // No more different questions left: return the ones we have, never repeats
@@ -360,7 +345,8 @@ app.get('/api/schools/:id/slots', (req, res) => {
 
     const slots = dataLoader.getSlots(req.params.id);
     if (!slots) return res.status(404).json({ error: `School "${req.params.id}" not found` });
-    res.json({ school: req.params.id, totalSlots: slots.length, slots });
+    const totalSlots = planOf(dataLoader.getSchoolRuleMap()[req.params.id.trim().toUpperCase()]).length;
+    res.json({ school: req.params.id, totalSlots, slots });
 });
 
 // ---------- Display config --------------------------------------------------
@@ -381,90 +367,64 @@ app.get('/api/display-config', (req, res) => {
 
 /**
  * POST /api/papers/generate
- * Body: { school: 'SOP' }
+ * Body: { school: 'SOP', sets: 4 }
  *
- * Generates a complete test paper (all 16 slots) for the given school in one call.
- * Returns questions grouped by concept, with formatted text, answers, and metadata.
+ * Makes a paper from the school's blueprint. Set A is new, and the other sets
+ * are variations of it: same questions, new names and numbers.
  */
 app.post('/api/papers/generate', generateLimiter, (req, res) => {
-    const { school } = req.body || {};
+    const { school, sets = 1 } = req.body || {};
 
     const schoolErr = validateSchool(school);
-    if (schoolErr) {
-        return res.status(400).json({ error: schoolErr });
+    if (schoolErr) return res.status(400).json({ error: schoolErr });
+    if (!Number.isInteger(sets) || sets < 1 || sets > MAX_SETS) {
+        return res.status(400).json({ error: `The number of sets must be from 1 to ${MAX_SETS}` });
     }
 
-    const slots = dataLoader.getSlots(school);
-    if (!slots) {
-        return res.status(404).json({ error: `School "${school}" not found` });
+    const id = school.trim().toUpperCase();
+    const blueprint = dataLoader.getSchoolRuleMap()[id];
+    const problems = checkBlueprint(blueprint);
+    if (!Object.keys(blueprint).length) problems.push('it has no concepts yet');
+    if (problems.length) {
+        return res.status(400).json({ error: `The ${id} blueprint needs a fix: ${problems[0]}` });
     }
 
-    const schoolLabels = dataLoader.getSchoolLabels();
-    const schoolFullNames = dataLoader.getSchoolFullNames();
-    const schoolLabel = schoolLabels[school] || school;
-    const schoolFullName = schoolFullNames[school] || schoolLabel;
-
-    // Generate all questions
-    const questions = [];
-    const conceptOrder = [];
-    const conceptSeen = {};
-
-    for (const slot of slots) {
-        const rule = getType(slot.ruleId);
-        if (!rule) {
-            return res.status(500).json({ error: `Rule "${slot.ruleId}" not found in registry` });
-        }
-
-        try {
-            const question = toApiQuestion(rule, generate(rule, { difficulty: slot.difficulty }));
-
-            // Track concept order (first occurrence)
-            if (!conceptSeen[slot.concept]) {
-                conceptSeen[slot.concept] = true;
-                conceptOrder.push(slot.concept);
-            }
-
-            questions.push({
-                ...question,
-                slotLabel: slot.label,
-                concept: slot.concept,
-                ruleName: rule.name,
-                difficulty: slot.difficulty,
-                answerType: answerTypeOf(rule),
-                formattedQuestion: question.question
-            });
-        } catch (err) {
-            return res.status(500).json({
-                error: `Failed to generate question for slot "${slot.label}" (${slot.ruleId}): ${err.message}`
-            });
-        }
+    try {
+        const made = makeSets(blueprint, sets);
+        res.json({
+            school: id,
+            schoolLabel: dataLoader.getSchoolLabels()[id] || id,
+            schoolFullName: dataLoader.getSchoolFullNames()[id] || id,
+            conceptOrder: Object.keys(blueprint),
+            totalQuestions: made[0].questions.length,
+            sets: made
+        });
+    } catch (err) {
+        logger.error('Paper for %s failed: %s', id, err.message);
+        res.status(500).json({ error: `Could not make the paper: ${err.message}` });
     }
+});
 
-    // Group by concept for structured output
-    const byConcept = {};
-    const conceptDisplayTitles = dataLoader.getConceptDisplayTitles();
-    const conceptExplanations = dataLoader.getConceptExplanations();
-    for (const q of questions) {
-        if (!byConcept[q.concept]) {
-            byConcept[q.concept] = {
-                conceptTitle: conceptDisplayTitles[q.concept] || q.concept,
-                explanation: conceptExplanations[q.concept] || [],
-                questions: []
-            };
-        }
-        byConcept[q.concept].questions.push(q);
+/**
+ * POST /api/papers/variation
+ * Body: { questions: [...], others: [...] }
+ *
+ * Returns the same questions with new names and numbers. "others" are questions
+ * that should not come back, such as those in the paper's other sets. Send only
+ * { concept, source } for each question.
+ */
+app.post('/api/papers/variation', generateLimiter, (req, res) => {
+    const { questions, others = [] } = req.body || {};
+    if (!Array.isArray(questions) || !questions.length || questions.length > MAX_QUESTIONS
+        || !Array.isArray(others) || others.length > MAX_QUESTIONS * MAX_SETS
+        || ![...questions, ...others].every(canVary)) {
+        return res.status(400).json({ error: 'These questions cannot be varied' });
     }
-
-    res.json({
-        school: school,
-        schoolLabel: schoolLabel,
-        schoolFullName: schoolFullName,
-        totalQuestions: questions.length,
-        conceptOrder: conceptOrder,
-        concepts: byConcept,
-        // Flat array for easy iteration
-        allQuestions: questions
-    });
+    try {
+        res.json({ questions: varySet(questions, others) });
+    } catch (err) {
+        res.status(400).json({ error: err.message });
+    }
 });
 
 // ============================================================================
@@ -537,23 +497,8 @@ app.put('/api/admin/schools/:id', verifyAdmin, async (req, res) => {
         return res.status(400).json({ error: '"concepts" must be an object' });
     }
 
-    // Validate each concept's slots reference real rules
-    if (concepts) {
-        for (const [conceptKey, conceptData] of Object.entries(concepts)) {
-            if (!conceptData.slots || !Array.isArray(conceptData.slots)) {
-                return res.status(400).json({ error: `Concept "${conceptKey}" must have a "slots" array` });
-            }
-            for (const slot of conceptData.slots) {
-                if (!slot.ruleId || !slot.difficulty) {
-                    return res.status(400).json({ error: `Each slot in "${conceptKey}" must have "ruleId" and "difficulty"` });
-                }
-                const rule = getType(slot.ruleId);
-                if (!rule) {
-                    return res.status(400).json({ error: `Unknown rule "${slot.ruleId}" in concept "${conceptKey}"` });
-                }
-            }
-        }
-    }
+    const problems = checkBlueprint(concepts || {});
+    if (problems.length) return res.status(400).json({ error: problems.join('. ') });
 
     try {
         const doc = await dataLoader.saveSchool(schoolId, { label, fullName, concepts });

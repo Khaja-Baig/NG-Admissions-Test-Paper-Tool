@@ -154,8 +154,26 @@ async function runAll() {
         check(school + ' — Status 200', r8.status === 200);
         check(school + ' — 16 questions', r8.data.totalQuestions === 16);
         check(school + ' — has conceptOrder', Array.isArray(r8.data.conceptOrder));
-        check(school + ' — has allQuestions', r8.data.allQuestions.length === 16);
-        check(school + ' — all have formattedQuestion', r8.data.allQuestions.every(q => typeof q.formattedQuestion === 'string'));
+        check(school + ' — Set A has every question', r8.data.sets.length === 1 && r8.data.sets[0].questions.length === 16);
+    }
+
+    // ── Sets and variations ─────────────────────────────────────────────────
+    console.log('\n=== 14b. Sets and variations ===');
+    const made = (await apiPost('/api/papers/generate', { school: 'SOP', sets: 3 })).data;
+    check('Sets are A, B, C', made.sets.map(s => s.name).join('') === 'ABC');
+    const small = q => ({ concept: q.concept, source: q.source });
+    const more = await apiPost('/api/papers/variation', {
+        questions: made.sets[0].questions.map(small),
+        others: made.sets.flatMap(s => s.questions).map(small)
+    });
+    check('Variation → 200 with 16 questions', more.status === 200 && more.data.questions.length === 16);
+    check('Variation keeps the question types', more.data.questions.every((q, i) => q.ruleId === made.sets[0].questions[i].ruleId));
+    for (const sets of [0, 11, 1.5, 'two']) {
+        check(`sets: ${sets} → 400`, (await apiPost('/api/papers/generate', { school: 'SOP', sets })).status === 400);
+    }
+    for (const questions of [undefined, [], [{}], [null], [{ concept: 'x', source: { typeId: '__proto__' } }],
+        [{ concept: 'x', source: { ...made.sets[0].questions[0].source, difficulty: 'constructor' } }]]) {
+        check('Bad variation request → 400', (await apiPost('/api/papers/variation', { questions })).status === 400);
     }
 
     // ── Paper generation errors ─────────────────────────────────────────────
