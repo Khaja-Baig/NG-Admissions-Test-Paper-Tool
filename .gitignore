@@ -1,12 +1,23 @@
 # Node
 node_modules/
 
-# Environment (NEVER commit secrets)
+# Settings with secrets (NEVER commit); .env.example has only their names
 .env
+.env.*
+!.env.example
 
-# Firebase service account key (NEVER commit)
-*-firebase-adminsdk-*.json
-firebase-service-account.json
+# Keys (NEVER commit)
+*firebase-adminsdk*.json
+*service-account*.json
+*serviceAccount*.json
+*credentials*.json
+*.pem
+*.key
+*.p12
+
+# Logs
+*.log
+logs/
 
 # OS
 .DS_Store
